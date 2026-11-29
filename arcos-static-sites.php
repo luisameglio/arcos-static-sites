@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arcos Static Sites
  * Description: Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds and Bricks + ACF dynamic tag form bridging.
- * Version: 1.9.13
+ * Version: 1.9.14
  * Author: Arcos Multimedia Group
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/luisameglio/arcos-static-sites
@@ -33,7 +33,7 @@ class Arcos_Static_Sites {
 	use Arcos_Static_Sites_Logs;
 
 
-	const VERSION          = '1.9.13';
+	const VERSION          = '1.9.14';
 	const GITHUB_REPO      = 'luisameglio/arcos-static-sites';
 	const UPDATE_CACHE_KEY = 'arcos_static_sites_gh_update';
 	const NONCE_ACTION     = 'arcos_static_sites_nonce';
@@ -50,6 +50,7 @@ class Arcos_Static_Sites {
 		add_filter( 'plugins_api', [ __CLASS__, 'filter_plugins_api' ], 20, 3 );
 		add_filter( 'plugin_row_meta', [ __CLASS__, 'filter_plugin_row_meta' ], 10, 2 );
 		add_filter( 'pre_set_site_transient_update_plugins', [ __CLASS__, 'filter_update_plugins' ] );
+		add_filter( 'site_transient_update_plugins', [ __CLASS__, 'filter_site_transient_update_plugins' ] );
 		add_filter( 'http_request_args', [ __CLASS__, 'filter_http_request_args' ], 10, 2 );
 		add_filter( 'upgrader_source_selection', [ __CLASS__, 'filter_upgrader_source_selection' ], 10, 4 );
 		add_action( 'upgrader_process_complete', [ __CLASS__, 'on_upgrader_complete' ], 10, 2 );

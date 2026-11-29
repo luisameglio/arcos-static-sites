@@ -4,13 +4,16 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.13
+Stable tag: 1.9.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds, Bricks + Bricksforge Pro Forms bridging, SEOPress SEO/GEO optimization, and client-side blog filtering.
 
 == Changelog ==
+
+= 1.9.14 =
+* Fixed WordPress continuing to show an available update after upgrading by reading the installed plugin version from disk (`get_file_data()`), filtering `site_transient_update_plugins`, and clearing `update_plugins` / plugin cache in `on_upgrader_complete()`.
 
 = 1.9.13 =
 * Added **Taxonomy Archives** toggles under **SEO, Forms & Security** so you can independently enable/disable **Categories & Custom Taxonomy Archives** (enabled by default) and **Post Tag Archives** (`/tag/...`, disabled by default).

@@ -134,6 +134,16 @@ trait Arcos_Static_Sites_Updater {
 		return $release;
 	}
 
+	private static function get_installed_version() {
+		if ( function_exists( 'get_file_data' ) && defined( 'ARCOS_STATIC_SITES_FILE' ) && file_exists( ARCOS_STATIC_SITES_FILE ) ) {
+			$data = get_file_data( ARCOS_STATIC_SITES_FILE, [ 'Version' => 'Version' ] );
+			if ( ! empty( $data['Version'] ) ) {
+				return trim( (string) $data['Version'] );
+			}
+		}
+		return self::VERSION;
+	}
+
 	public static function filter_update_plugins( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
@@ -144,8 +154,9 @@ trait Arcos_Static_Sites_Updater {
 			return $transient;
 		}
 
-		$plugin_file = plugin_basename( ARCOS_STATIC_SITES_FILE );
-		$item        = (object) [
+		$plugin_file   = plugin_basename( ARCOS_STATIC_SITES_FILE );
+		$installed_ver = self::get_installed_version();
+		$item          = (object) [
 			'id'           => 'https://github.com/' . self::GITHUB_REPO,
 			'slug'         => 'arcos-static-sites',
 			'plugin'       => $plugin_file,
@@ -157,7 +168,7 @@ trait Arcos_Static_Sites_Updater {
 			'requires_php' => '8.0',
 		];
 
-		if ( version_compare( $release['version'], self::VERSION, '>' ) ) {
+		if ( version_compare( $release['version'], $installed_ver, '>' ) ) {
 			$transient->response[ $plugin_file ] = $item;
 			unset( $transient->no_update[ $plugin_file ] );
 		} else {
@@ -165,6 +176,21 @@ trait Arcos_Static_Sites_Updater {
 			unset( $transient->response[ $plugin_file ] );
 		}
 
+		return $transient;
+	}
+
+	public static function filter_site_transient_update_plugins( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->response ) || ! is_array( $transient->response ) ) {
+			return $transient;
+		}
+		$plugin_file = plugin_basename( ARCOS_STATIC_SITES_FILE );
+		if ( isset( $transient->response[ $plugin_file ]->new_version ) ) {
+			$installed_ver = self::get_installed_version();
+			if ( version_compare( $transient->response[ $plugin_file ]->new_version, $installed_ver, '<=' ) ) {
+				$transient->no_update[ $plugin_file ] = $transient->response[ $plugin_file ];
+				unset( $transient->response[ $plugin_file ] );
+			}
+		}
 		return $transient;
 	}
 
@@ -221,6 +247,10 @@ trait Arcos_Static_Sites_Updater {
 			return;
 		}
 		delete_transient( self::UPDATE_CACHE_KEY );
+		delete_site_transient( 'update_plugins' );
+		if ( function_exists( 'wp_clean_plugins_cache' ) ) {
+			wp_clean_plugins_cache( true );
+		}
 	}
 
 	private static function parse_readme_changelog() {
