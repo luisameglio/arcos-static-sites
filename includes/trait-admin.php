@@ -343,6 +343,12 @@ trait Arcos_Static_Sites_Admin {
 					System &amp; Updates
 					<span class="arcos-tab-count" style="background:<?php echo esc_attr( $env_badge_bg ); ?>;color:<?php echo esc_attr( $env_badge_fg ); ?>;"><?php echo esc_html( $env_summary ); ?></span>
 				</button>
+				<button type="button" class="arcos-tab-btn" data-tab="mcp" role="tab">
+					MCP / Novamira
+					<span class="arcos-tab-count" style="background:<?php echo ! empty( $settings['enable_mcp_abilities'] ) ? '#dcfce7' : '#f1f5f9'; ?>;color:<?php echo ! empty( $settings['enable_mcp_abilities'] ) ? '#166534' : '#475569'; ?>;">
+						<?php echo ! empty( $settings['enable_mcp_abilities'] ) ? 'ON' : 'OFF'; ?>
+					</span>
+				</button>
 			</div>
 
 			<!-- TAB 1: EXPORT & DELIVERY -->
@@ -767,8 +773,13 @@ trait Arcos_Static_Sites_Admin {
 							</details>
 						<?php endif; ?>
 					</div>
+				</div>
+			</div>
 
-					<h2 style="margin-top:22px;">MCP / Novamira Pro Abilities</h2>
+			<!-- TAB 6: MCP / NOVAMIRA -->
+			<div class="arcos-tab-panel" data-tab-panel="mcp">
+				<div class="arcos-card">
+					<h2 style="margin-top:0;">MCP / Novamira Pro Abilities</h2>
 					<div class="arcos-subbox">
 						<?php $abilities_supported = function_exists( 'wp_register_ability' ); ?>
 						<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
