@@ -283,6 +283,16 @@ trait Arcos_Static_Sites_Exporter {
 			if ( $wpml_active && null !== $wpml_orig ) {
 				do_action( 'wpml_switch_language', $wpml_orig );
 			}
+
+			// Queue Bricks/WordPress 404 page -> 404.html on full exports or global template changes.
+			if ( 'full' === $mode || $global_dirty ) {
+				$items[] = [
+					'id'     => 0,
+					'url'    => home_url( '/arcos-static-404-probe-' . substr( md5( (string) time() ), 0, 8 ) . '/' ),
+					'mod'    => gmdate( 'Y-m-d H:i:s' ),
+					'is_404' => true,
+				];
+			}
 		}
 
 		$storage   = self::get_base_storage_dir();
@@ -378,9 +388,10 @@ trait Arcos_Static_Sites_Exporter {
 		$logs        = [];
 
 		foreach ( $slice as $item ) {
-			$url = $item['url'];
-			$pid = (int) $item['id'];
-			$mod = (string) $item['mod'];
+			$url    = $item['url'];
+			$pid    = (int) $item['id'];
+			$mod    = (string) $item['mod'];
+			$is_404 = ! empty( $item['is_404'] );
 
 			$fetch_url = $pagespeed_off ? add_query_arg( 'PageSpeed', 'off', $url ) : $url;
 			if ( ! empty( self::get_settings()['private_cms_mode'] ) ) {
@@ -404,9 +415,10 @@ trait Arcos_Static_Sites_Exporter {
 				$logs[] = 'SKIP (error): ' . $url . ' — ' . $resp->get_error_message();
 				continue;
 			}
-			$code = wp_remote_retrieve_response_code( $resp );
-			$html = wp_remote_retrieve_body( $resp );
-			if ( 200 !== $code || '' === $html ) {
+			$code    = wp_remote_retrieve_response_code( $resp );
+			$html    = wp_remote_retrieve_body( $resp );
+			$ok_code = $is_404 ? ( 404 === $code || 200 === $code ) : ( 200 === $code );
+			if ( ! $ok_code || '' === $html ) {
 				$logs[] = 'SKIP (HTTP ' . $code . '): ' . $url;
 				continue;
 			}
@@ -423,7 +435,7 @@ trait Arcos_Static_Sites_Exporter {
 			if ( '' !== $canonical_domain ) {
 				$rewritten = self::apply_canonical_domain( $rewritten, $target_base, $canonical_domain );
 			}
-			if ( $force_index ) {
+			if ( $force_index && ! $is_404 ) {
 				$rewritten = self::apply_smart_robots( $rewritten, $pid );
 			}
 			if ( '' !== $ga4_id && strpos( $rewritten, $ga4_id ) === false ) {
@@ -446,7 +458,7 @@ trait Arcos_Static_Sites_Exporter {
 				$rewritten = self::inject_blog_bridge_script( $rewritten, $target_base );
 			}
 
-			$rel_page = self::url_to_rel_html_path( $url, $home_path );
+			$rel_page = $is_404 ? '404.html' : self::url_to_rel_html_path( $url, $home_path );
 			$dest     = $build_dir . '/' . $rel_page;
 			wp_mkdir_p( dirname( $dest ) );
 			file_put_contents( $dest, $rewritten );
@@ -700,7 +712,9 @@ HTML;
 
 	private static function generate_htaccess_file( $build_dir ) {
 		$ht = <<<'HT'
-# Arcos Static Sites — Caching & Compression
+# Arcos Static Sites — Caching, 404 & Compression
+ErrorDocument 404 /404.html
+
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json application/xml image/svg+xml
 </IfModule>
