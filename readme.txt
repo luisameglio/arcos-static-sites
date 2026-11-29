@@ -4,7 +4,7 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.17
+Stable tag: 1.9.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ Arcos Static Sites is designed with WordPress security best practices:
 * **Credential Handling:** Saved FTP passwords and optional GitHub tokens are never echoed back into HTML `value=""` attributes, and GitHub tokens can optionally be defined in `wp-config.php` (`ARCOS_STATIC_SITES_GITHUB_TOKEN`). FTPS (SSL/TLS) is supported and recommended for remote deployments.
 
 == Changelog ==
+
+= 1.9.18 =
+* Added opt-in **WordPress Abilities API / Novamira Pro MCP** integration (`includes/trait-abilities.php`) registering 6 admin-gated abilities (`get-status`, `list-archives`, `list-logs`, `run-export`, `restore-archive`, `toggle-private-cms`) with a toggle and reference table under **System & Updates**.
 
 = 1.9.17 =
 * Secured `uploads/arcos-static-sites/` with `.htaccess` (`Deny from all`) + `index.php` and routed ZIP downloads through an admin-authenticated `arcos_ss_download_zip` endpoint (matching Export Logs).

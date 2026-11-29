@@ -28,11 +28,85 @@ trait Arcos_Static_Sites_Exporter {
 	}
 
 
+	private static function run_export_programmatic( $args = [] ) {
+		@set_time_limit( 300 );
+		$settings   = self::get_settings();
+		$manifest   = self::get_manifest();
+		$post_types = array_keys( array_merge(
+			get_post_types( [ 'public' => true ], 'objects' ),
+			get_post_types( [ 'publicly_queryable' => true ], 'objects' )
+		) );
+		$post_types = array_values( array_diff( $post_types, [ 'attachment', 'bricks_template', 'elementor_library', 'e-landing-page', 'wp_navigation' ] ) );
+
+		$default_mode = ! empty( $manifest['last_export'] ) ? 'incremental' : 'full';
+		$saved_post   = $_POST;
+		$_POST        = [
+			'mode'              => ! empty( $args['mode'] ) ? sanitize_key( $args['mode'] ) : $default_mode,
+			'delivery'          => ! empty( $args['delivery'] ) ? sanitize_key( $args['delivery'] ) : (string) $settings['delivery_method'],
+			'target_dir'        => (string) $settings['target_dir'],
+			'selected_ids'      => ! empty( $args['selected_ids'] ) && is_array( $args['selected_ids'] ) ? array_map( 'absint', $args['selected_ids'] ) : [],
+			'post_types'        => $post_types,
+			'base_url'          => (string) $settings['base_url'],
+			'release_label'     => isset( $args['release_label'] ) ? sanitize_text_field( (string) $args['release_label'] ) : '',
+			'canonical_domain'  => (string) $settings['canonical_domain'],
+			'force_index'       => ! empty( $settings['force_index'] ) ? '1' : '0',
+			'gen_seo_files'     => ! empty( $settings['generate_seo_files'] ) ? '1' : '0',
+			'gen_htaccess_404'  => ! empty( $settings['generate_htaccess_404'] ) ? '1' : '0',
+			'gen_htaccess'      => ! empty( $settings['generate_htaccess'] ) ? '1' : '0',
+			'export_taxonomies' => ! empty( $settings['export_taxonomies'] ) ? '1' : '0',
+			'export_tags'       => ! empty( $settings['export_tags'] ) ? '1' : '0',
+			'ga4_id'            => (string) $settings['ga4_id'],
+			'pagespeed_off'     => ! empty( $settings['pagespeed_off'] ) ? '1' : '0',
+			'batch_size'        => (int) $settings['batch_size'],
+			'form_bridge'       => ! empty( $settings['enable_form_bridge'] ) ? '1' : '0',
+			'allowed_origins'   => (string) $settings['allowed_origins'],
+		];
+
+		$init = self::init_export_job( $_POST );
+		$_POST = $saved_post;
+		if ( is_wp_error( $init ) ) {
+			return $init;
+		}
+		if ( empty( $init['total'] ) ) {
+			return [
+				'total'   => 0,
+				'note'    => $init['note'] ?? 'No changes detected.',
+				'log_id'  => $init['log_id'] ?? '',
+			];
+		}
+
+		$job        = get_transient( 'arcos_ss_job_' . get_current_user_id() );
+		$batch_size = max( 1, min( 12, (int) $settings['batch_size'] ) );
+		$all_logs   = [];
+		for ( $offset = 0; $offset < (int) $init['total']; $offset += $batch_size ) {
+			$res = self::process_export_batch( $job, $offset, $batch_size );
+			$all_logs = array_merge( $all_logs, $res );
+		}
+		set_transient( 'arcos_ss_job_' . get_current_user_id(), $job, HOUR_IN_SECONDS );
+
+		$final = self::finalize_export_job( $job );
+		if ( is_wp_error( $final ) ) {
+			return $final;
+		}
+		$final['total']  = (int) $init['total'];
+		$final['log_id'] = $init['log_id'] ?? '';
+		$final['logs']   = $all_logs;
+		return $final;
+	}
+
 	public static function ajax_init() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( 'Unauthorized' );
 		}
+		$res = self::init_export_job( wp_unslash( $_POST ) );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( $res->get_error_message() );
+		}
+		wp_send_json_success( $res );
+	}
+
+	private static function init_export_job( $raw_post ) {
 
 		$mode            = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'full';
 		$delivery        = isset( $_POST['delivery'] ) ? sanitize_key( wp_unslash( $_POST['delivery'] ) ) : 'zip';
@@ -79,7 +153,7 @@ trait Arcos_Static_Sites_Exporter {
 		if ( 'push' === $delivery || 'both' === $delivery ) {
 			$valid = self::validate_target_dir( $target_dir );
 			if ( is_wp_error( $valid ) ) {
-				wp_send_json_error( $valid->get_error_message() );
+				return $valid;
 			}
 			$resolved_target = $valid;
 		}
@@ -96,7 +170,7 @@ trait Arcos_Static_Sites_Exporter {
 			];
 			$conn = self::ftp_connect_and_login( $ftp_cfg );
 			if ( is_wp_error( $conn ) ) {
-				wp_send_json_error( $conn->get_error_message() );
+				return $conn;
 			}
 			@ftp_close( $conn );
 		}
@@ -117,8 +191,9 @@ trait Arcos_Static_Sites_Exporter {
 			'export_taxonomies'  => $export_taxonomies ? 1 : 0,
 			'export_tags'        => $export_tags ? 1 : 0,
 			'ga4_id'             => $ga4_id,
-			'private_cms_mode'   => ! empty( $prev_settings['private_cms_mode'] ) ? 1 : 0,
-			'github_token'       => isset( $prev_settings['github_token'] ) ? (string) $prev_settings['github_token'] : '',
+			'private_cms_mode'     => ! empty( $prev_settings['private_cms_mode'] ) ? 1 : 0,
+			'enable_mcp_abilities' => ! empty( $prev_settings['enable_mcp_abilities'] ) ? 1 : 0,
+			'github_token'         => isset( $prev_settings['github_token'] ) ? (string) $prev_settings['github_token'] : '',
 			'ftp_host'           => $ftp_host,
 			'ftp_port'           => $ftp_port,
 			'ftp_user'           => $ftp_user,
@@ -351,11 +426,11 @@ trait Arcos_Static_Sites_Exporter {
 			'started_at'       => microtime( true ),
 		], HOUR_IN_SECONDS );
 
-		wp_send_json_success( [
+		return [
 			'total'  => count( $items ),
 			'note'   => $note,
 			'log_id' => $log_id,
-		] );
+		];
 	}
 
 	public static function ajax_batch() {
@@ -370,8 +445,14 @@ trait Arcos_Static_Sites_Exporter {
 			wp_send_json_error( 'Export session expired. Please start again.' );
 		}
 
-		$offset        = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
-		$limit         = isset( $_POST['limit'] ) ? max( 1, min( 20, (int) $_POST['limit'] ) ) : 8;
+		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
+		$limit  = isset( $_POST['limit'] ) ? max( 1, min( 20, (int) $_POST['limit'] ) ) : 8;
+		$logs   = self::process_export_batch( $job, $offset, $limit );
+		set_transient( 'arcos_ss_job_' . get_current_user_id(), $job, HOUR_IN_SECONDS );
+		wp_send_json_success( [ 'logs' => $logs ] );
+	}
+
+	private static function process_export_batch( &$job, $offset, $limit ) {
 		$slice         = array_slice( $job['items'], $offset, $limit );
 		$build_dir     = self::get_base_storage_dir() . '/build';
 		$home          = trailingslashit( home_url( '/' ) );
@@ -475,13 +556,12 @@ trait Arcos_Static_Sites_Exporter {
 		$job['seen_assets'] = $seen_assets;
 		$job['new_assets']  = $new_assets;
 		$job['new_pages']   = $new_pages;
-		set_transient( 'arcos_ss_job_' . get_current_user_id(), $job, HOUR_IN_SECONDS );
 
 		if ( ! empty( $job['log_id'] ) ) {
 			self::append_export_log( $job['log_id'], $logs );
 		}
 
-		wp_send_json_success( [ 'logs' => $logs ] );
+		return $logs;
 	}
 
 	private static function inject_blog_bridge_script( $html, $target_base ) {
@@ -811,7 +891,15 @@ HT;
 			wp_send_json_error( 'Unauthorized' );
 		}
 
-		$job        = get_transient( 'arcos_ss_job_' . get_current_user_id() );
+		$job = get_transient( 'arcos_ss_job_' . get_current_user_id() );
+		$res = self::finalize_export_job( $job );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( $res->get_error_message() );
+		}
+		wp_send_json_success( $res );
+	}
+
+	private static function finalize_export_job( $job ) {
 		$mode       = is_array( $job ) ? ( $job['mode'] ?? 'full' ) : 'full';
 		$delivery   = is_array( $job ) ? ( $job['delivery'] ?? 'zip' ) : 'zip';
 		$target_dir = is_array( $job ) ? ( $job['target_dir'] ?? '' ) : '';
@@ -819,7 +907,7 @@ HT;
 		$build_dir  = $storage . '/build';
 
 		if ( ! is_dir( $build_dir ) ) {
-			wp_send_json_error( 'Build directory not found.' );
+			return new WP_Error( 'missing_build', 'Build directory not found.' );
 		}
 
 		if ( is_array( $job ) && ! empty( $job['gen_seo_files'] ) ) {
@@ -873,7 +961,7 @@ HT;
 		// 2. ZIP archive (if 'zip', 'both', or 'zip_ftp')
 		if ( 'zip' === $delivery || 'both' === $delivery || 'zip_ftp' === $delivery ) {
 			if ( ! class_exists( 'ZipArchive' ) ) {
-				wp_send_json_error( 'PHP ZipArchive extension is not enabled on this server.' );
+				return new WP_Error( 'zip_missing', 'PHP ZipArchive extension is not enabled on this server.' );
 			}
 			$prefix   = ( 'full' === $mode ) ? 'arcos-static-site-' : 'arcos-static-delta-';
 			$filename = $prefix . gmdate( 'Ymd-His' ) . '.zip';
@@ -881,7 +969,7 @@ HT;
 
 			$zip = new ZipArchive();
 			if ( true !== $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
-				wp_send_json_error( 'Could not create ZIP file.' );
+				return new WP_Error( 'zip_failed', 'Could not create ZIP file.' );
 			}
 
 			$count    = 0;
@@ -925,7 +1013,7 @@ HT;
 				if ( ! empty( $job['log_id'] ) ) {
 					self::finish_export_log( $job['log_id'], 'failed', [ 'FTP ERROR: ' . $ftp_res->get_error_message() ] );
 				}
-				wp_send_json_error( 'FTP upload failed: ' . $ftp_res->get_error_message() );
+				return new WP_Error( 'ftp_failed', 'FTP upload failed: ' . $ftp_res->get_error_message() );
 			}
 			$response['ftp_files'] = (int) $ftp_res;
 			$response['ftp_dest']  = ( $job['ftp']['host'] ?? '' ) . ':' . ( $job['ftp']['path'] ?? '/' );
@@ -959,7 +1047,7 @@ HT;
 		self::rrmdir( $build_dir );
 		delete_transient( 'arcos_ss_job_' . get_current_user_id() );
 
-		wp_send_json_success( $response );
+		return $response;
 	}
 
 

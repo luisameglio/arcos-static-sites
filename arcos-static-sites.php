@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arcos Static Sites
  * Description: Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds and Bricks + ACF dynamic tag form bridging.
- * Version: 1.9.17
+ * Version: 1.9.18
  * Author: Arcos Multimedia Group
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/luisameglio/arcos-static-sites
@@ -22,6 +22,7 @@ require_once __DIR__ . '/includes/trait-exporter.php';
 require_once __DIR__ . '/includes/trait-forms-bridge.php';
 require_once __DIR__ . '/includes/trait-ftp.php';
 require_once __DIR__ . '/includes/trait-logs.php';
+require_once __DIR__ . '/includes/trait-abilities.php';
 
 class Arcos_Static_Sites {
 
@@ -31,9 +32,10 @@ class Arcos_Static_Sites {
 	use Arcos_Static_Sites_Forms_Bridge;
 	use Arcos_Static_Sites_FTP;
 	use Arcos_Static_Sites_Logs;
+	use Arcos_Static_Sites_Abilities;
 
 
-	const VERSION          = '1.9.17';
+	const VERSION          = '1.9.18';
 	const GITHUB_REPO      = 'luisameglio/arcos-static-sites';
 	const UPDATE_CACHE_KEY = 'arcos_static_sites_gh_update';
 	const NONCE_ACTION     = 'arcos_static_sites_nonce';
@@ -73,6 +75,9 @@ class Arcos_Static_Sites {
 		add_action( 'wp_ajax_arcos_ss_log_error', [ __CLASS__, 'ajax_log_error' ] );
 		add_action( 'wp_ajax_arcos_ss_cancel', [ __CLASS__, 'ajax_cancel' ] );
 		add_action( 'wp_ajax_arcos_ss_test_ftp', [ __CLASS__, 'ajax_test_ftp' ] );
+		add_action( 'wp_ajax_arcos_ss_save_mcp', [ __CLASS__, 'ajax_save_mcp' ] );
+		add_action( 'wp_abilities_api_categories_init', [ __CLASS__, 'register_abilities_category' ] );
+		add_action( 'wp_abilities_api_init', [ __CLASS__, 'register_abilities' ] );
 	}
 
 
@@ -93,8 +98,9 @@ class Arcos_Static_Sites {
 			'export_taxonomies'  => 1,
 			'export_tags'        => 0,
 			'ga4_id'             => '',
-			'private_cms_mode'   => 0,
-			'github_token'       => '',
+			'private_cms_mode'     => 0,
+			'enable_mcp_abilities' => 0,
+			'github_token'         => '',
 			'ftp_host'           => '',
 			'ftp_port'           => 21,
 			'ftp_user'           => '',

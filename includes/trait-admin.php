@@ -767,6 +767,39 @@ trait Arcos_Static_Sites_Admin {
 							</details>
 						<?php endif; ?>
 					</div>
+
+					<h2 style="margin-top:22px;">MCP / Novamira Pro Abilities</h2>
+					<div class="arcos-subbox">
+						<?php $abilities_supported = function_exists( 'wp_register_ability' ); ?>
+						<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+							<label style="font-weight:600;">
+								<input type="checkbox" id="arcos-enable-mcp" <?php checked( ! empty( $settings['enable_mcp_abilities'] ) ); ?> />
+								Enable WordPress Abilities API (Novamira / MCP integration)
+							</label>
+							<span style="font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:<?php echo $abilities_supported ? '#dcfce7' : '#fef3c7'; ?>;color:<?php echo $abilities_supported ? '#166534' : '#92400e'; ?>;">
+								<?php echo $abilities_supported ? '✓ Abilities API Detected' : '⚠ Requires WP 6.9+ / Abilities API'; ?>
+							</span>
+						</div>
+						<span id="arcos-mcp-status" style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:8px;"></span>
+						<p class="description" style="margin-bottom:10px;">When enabled, Novamira Pro and other MCP clients can discover and run these admin-gated (<code>manage_options</code>) abilities:</p>
+						<table class="widefat striped">
+							<thead>
+								<tr>
+									<th>Ability ID</th>
+									<th>Access</th>
+									<th>What You Can Do via MCP</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr><td><code>arcos-static-sites/get-status</code></td><td>Read-only</td><td>Inspect plugin version, settings (no secrets), manifest counts, and PHP readiness checks.</td></tr>
+								<tr><td><code>arcos-static-sites/list-archives</code></td><td>Read-only</td><td>List saved <code>.zip</code> releases with labels, sizes, and timestamps.</td></tr>
+								<tr><td><code>arcos-static-sites/list-logs</code></td><td>Read-only</td><td>List recent export logs or read the full log output for a specific <code>log_id</code>.</td></tr>
+								<tr><td><code>arcos-static-sites/run-export</code></td><td>Write</td><td>Trigger a Full, Incremental, or Selected export (ZIP, local folder, or FTP/FTPS).</td></tr>
+								<tr><td><code>arcos-static-sites/restore-archive</code></td><td>Destructive</td><td>Rollback/restore a saved <code>.zip</code> archive into the Target Live Server Directory.</td></tr>
+								<tr><td><code>arcos-static-sites/toggle-private-cms</code></td><td>Write</td><td>Lock or unlock the WordPress frontend (Private CMS Mode).</td></tr>
+							</tbody>
+						</table>
+					</div>
 				</div>
 			</div>
 
@@ -1184,6 +1217,22 @@ trait Arcos_Static_Sites_Admin {
 				});
 			}
 
+			const mcpCb = document.getElementById('arcos-enable-mcp');
+			const mcpSt = document.getElementById('arcos-mcp-status');
+			if (mcpCb) {
+				mcpCb.addEventListener('change', async function() {
+					mcpSt.textContent = 'Saving...';
+					const res = await postAction('arcos_ss_save_mcp', { enabled: mcpCb.checked ? '1' : '0' });
+					if (res.success) {
+						mcpSt.textContent = mcpCb.checked ? 'MCP / Novamira abilities enabled.' : 'MCP / Novamira abilities disabled.';
+						mcpSt.style.color = mcpCb.checked ? '#15803d' : '#475569';
+					} else {
+						mcpSt.textContent = 'Failed to save setting.';
+						mcpSt.style.color = '#b91c1c';
+					}
+				});
+			}
+
 			const ghTokenInput = document.getElementById('arcos-github-token');
 			const saveTokenBtn = document.getElementById('arcos-save-token');
 			const clearTokenBtn = document.getElementById('arcos-clear-token');
@@ -1340,6 +1389,17 @@ trait Arcos_Static_Sites_Admin {
 		wp_send_json_success();
 	}
 
+	public static function ajax_save_mcp() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( 'Unauthorized' );
+		}
+		$settings                         = self::get_settings();
+		$settings['enable_mcp_abilities'] = ( isset( $_POST['enabled'] ) && '1' === $_POST['enabled'] ) ? 1 : 0;
+		update_option( self::OPT_KEY, $settings );
+		wp_send_json_success();
+	}
+
 	public static function ajax_save_github_token() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -1469,31 +1529,25 @@ trait Arcos_Static_Sites_Admin {
 		wp_send_json_success();
 	}
 
-	public static function ajax_restore_zip() {
-		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( 'Unauthorized' );
-		}
+	private static function restore_zip_to_dir( $file, $target_dir ) {
 		if ( ! class_exists( 'ZipArchive' ) ) {
-			wp_send_json_error( 'PHP ZipArchive extension is not enabled on this server.' );
+			return new WP_Error( 'zip_missing', 'PHP ZipArchive extension is not enabled on this server.' );
 		}
-
-		$file       = isset( $_POST['file'] ) ? sanitize_file_name( wp_unslash( $_POST['file'] ) ) : '';
-		$target_dir = isset( $_POST['target_dir'] ) ? sanitize_text_field( wp_unslash( $_POST['target_dir'] ) ) : '';
-		$zip_path   = self::get_base_storage_dir() . '/' . $file;
+		$file     = sanitize_file_name( $file );
+		$zip_path = self::get_base_storage_dir() . '/' . $file;
 
 		if ( ! $file || substr( $file, -4 ) !== '.zip' || ! file_exists( $zip_path ) ) {
-			wp_send_json_error( 'Archive not found.' );
+			return new WP_Error( 'archive_missing', 'Archive not found.' );
 		}
 
 		$valid_dir = self::validate_target_dir( $target_dir );
 		if ( is_wp_error( $valid_dir ) ) {
-			wp_send_json_error( $valid_dir->get_error_message() );
+			return $valid_dir;
 		}
 
 		$zip = new ZipArchive();
 		if ( true !== $zip->open( $zip_path ) ) {
-			wp_send_json_error( 'Could not open ZIP archive.' );
+			return new WP_Error( 'zip_open_failed', 'Could not open ZIP archive.' );
 		}
 
 		$count = 0;
@@ -1522,10 +1576,25 @@ trait Arcos_Static_Sites_Admin {
 		}
 		$zip->close();
 
-		wp_send_json_success( [
+		return [
 			'files'      => $count,
 			'target_dir' => $valid_dir,
-		] );
+			'filename'   => $file,
+		];
+	}
+
+	public static function ajax_restore_zip() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( 'Unauthorized' );
+		}
+		$file       = isset( $_POST['file'] ) ? sanitize_file_name( wp_unslash( $_POST['file'] ) ) : '';
+		$target_dir = isset( $_POST['target_dir'] ) ? sanitize_text_field( wp_unslash( $_POST['target_dir'] ) ) : '';
+		$res        = self::restore_zip_to_dir( $file, $target_dir );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( $res->get_error_message() );
+		}
+		wp_send_json_success( $res );
 	}
 
 }
