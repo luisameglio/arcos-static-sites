@@ -291,7 +291,7 @@ trait Arcos_Static_Sites_Admin {
 		$logs_dir    = self::get_logs_dir();
 		?>
 		<style>
-			.arcos-dash { max-width: 1020px; margin-top: 16px; }
+			.arcos-dash { max-width: 1200px; margin-top: 16px; }
 			.arcos-header { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; border-radius: 12px; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); }
 			.arcos-header h1 { color: #fff; margin: 0 0 4px; font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 			.arcos-ver-pill { font-size: 11px; font-weight: 600; background: rgba(59, 130, 246, 0.22); color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.3); padding: 2px 9px; border-radius: 999px; }
@@ -299,8 +299,8 @@ trait Arcos_Static_Sites_Admin {
 			.arcos-header-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 			.arcos-stat-pill { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: #e2e8f0; }
 			.arcos-stat-pill strong { color: #fff; }
-			.arcos-tabs { display: flex; gap: 6px; margin: 16px 0 0; border-bottom: 1px solid #cbd5e1; padding: 0 4px; flex-wrap: wrap; }
-			.arcos-tab-btn { background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; padding: 10px 16px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; margin-bottom: -1px; transition: all .15s ease; }
+			.arcos-tabs { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid #cbd5e1; padding: 0 4px; flex-wrap: wrap; }
+			.arcos-tab-btn { background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; padding: 10px 13px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin-bottom: -1px; transition: all .15s ease; }
 			.arcos-tab-btn:hover { color: #0f172a; background: #f1f5f9; }
 			.arcos-tab-btn.is-active { background: #fff; color: #1d4ed8; border-color: #cbd5e1; border-bottom-color: #fff; }
 			.arcos-tab-count { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; color: #334155; }
