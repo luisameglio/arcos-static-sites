@@ -4,13 +4,29 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.16
+Stable tag: 1.9.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds, Bricks + Bricksforge Pro Forms bridging, SEOPress SEO/GEO optimization, and client-side blog filtering.
 
+== Security ==
+
+Arcos Static Sites is designed with WordPress security best practices:
+
+* **Admin Authorization & CSRF Protection:** Every `wp_ajax_arcos_ss_*` action requires both a valid WordPress CSRF nonce (`check_ajax_referer()`) and administrator capability (`current_user_can( 'manage_options' )`).
+* **Input Sanitization & Output Escaping:** All user inputs are sanitized (`sanitize_key`, `sanitize_text_field`, `sanitize_file_name`, `esc_url_raw`, `absint`) and all rendered admin values are escaped (`esc_html`, `esc_attr`, `esc_url`, `wp_json_encode`).
+* **Protected Storage & Authenticated Downloads:** Generated `.zip` archives (`uploads/arcos-static-sites/`) and export logs (`uploads/arcos-static-sites/logs/`) are protected with `index.php` and `.htaccess` (`Deny from all`), and are only downloadable by authenticated administrators via `admin-ajax.php` (`arcos_ss_download_zip` / `arcos_ss_download_log`) with `basename()` / `sanitize_file_name()` path validation.
+* **Path Traversal & Overwrite Guard:** Direct server folder pushes resolve `realpath()` and explicitly block overwriting the active WordPress `ABSPATH` directory.
+* **Private CMS Mode:** Uses a 32-character random export token (`arcos_static_sites_export_token`) verified with timing-safe `hash_equals()`.
+* **REST Form Bridge (`/wp-json/arcos-static/v1/submit`):** Only accepts submissions for valid Bricks / Bricksforge form IDs found in post meta (preventing arbitrary email relay), sanitizes all submitted fields, enforces required fields, and supports restricting **Allowed CORS Origins** to your static domain.
+* **Credential Handling:** Saved FTP passwords and optional GitHub tokens are never echoed back into HTML `value=""` attributes, and GitHub tokens can optionally be defined in `wp-config.php` (`ARCOS_STATIC_SITES_GITHUB_TOKEN`). FTPS (SSL/TLS) is supported and recommended for remote deployments.
+
 == Changelog ==
+
+= 1.9.17 =
+* Secured `uploads/arcos-static-sites/` with `.htaccess` (`Deny from all`) + `index.php` and routed ZIP downloads through an admin-authenticated `arcos_ss_download_zip` endpoint (matching Export Logs).
+* Added a comprehensive `== Security ==` section to `readme.txt`.
 
 = 1.9.16 =
 * Split `.htaccess` generation into **Generate `.htaccess` 404 Rule** (`ErrorDocument 404 /404.html`, enabled by default) and **Generate Optimized `.htaccess` (Caching & Gzip)** so users can enable 404 routing without adding caching/Gzip rules.

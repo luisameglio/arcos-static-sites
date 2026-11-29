@@ -902,7 +902,7 @@ HT;
 			$zip->close();
 
 			$response['filename'] = $filename;
-			$response['url']      = trailingslashit( self::get_base_storage_url() ) . rawurlencode( $filename );
+			$response['url']      = self::get_zip_download_url( $filename );
 			$response['size']     = size_format( filesize( $zip_path ), 2 );
 			$response['files']    = $count;
 

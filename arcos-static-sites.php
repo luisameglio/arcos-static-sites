@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arcos Static Sites
  * Description: Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds and Bricks + ACF dynamic tag form bridging.
- * Version: 1.9.16
+ * Version: 1.9.17
  * Author: Arcos Multimedia Group
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/luisameglio/arcos-static-sites
@@ -33,7 +33,7 @@ class Arcos_Static_Sites {
 	use Arcos_Static_Sites_Logs;
 
 
-	const VERSION          = '1.9.16';
+	const VERSION          = '1.9.17';
 	const GITHUB_REPO      = 'luisameglio/arcos-static-sites';
 	const UPDATE_CACHE_KEY = 'arcos_static_sites_gh_update';
 	const NONCE_ACTION     = 'arcos_static_sites_nonce';
@@ -57,6 +57,7 @@ class Arcos_Static_Sites {
 		add_action( 'wp_ajax_arcos_ss_init', [ __CLASS__, 'ajax_init' ] );
 		add_action( 'wp_ajax_arcos_ss_batch', [ __CLASS__, 'ajax_batch' ] );
 		add_action( 'wp_ajax_arcos_ss_zip', [ __CLASS__, 'ajax_zip' ] );
+		add_action( 'wp_ajax_arcos_ss_download_zip', [ __CLASS__, 'ajax_download_zip' ] );
 		add_action( 'wp_ajax_arcos_ss_delete_zip', [ __CLASS__, 'ajax_delete_zip' ] );
 		add_action( 'wp_ajax_arcos_ss_restore_zip', [ __CLASS__, 'ajax_restore_zip' ] );
 		add_action( 'wp_ajax_arcos_ss_label_zip', [ __CLASS__, 'ajax_label_zip' ] );

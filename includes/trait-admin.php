@@ -43,9 +43,22 @@ trait Arcos_Static_Sites_Admin {
 		$dir = trailingslashit( $upload_dir['basedir'] ) . 'arcos-static-sites';
 		if ( ! is_dir( $dir ) ) {
 			wp_mkdir_p( $dir );
-			file_put_contents( $dir . '/index.php', "<?php // Silence is golden.\n" );
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+		}
+		if ( ! file_exists( $dir . '/.htaccess' ) ) {
+			@file_put_contents( $dir . '/.htaccess', "Deny from all\n" );
 		}
 		return $dir;
+	}
+
+	private static function get_zip_download_url( $filename ) {
+		return add_query_arg( [
+			'action' => 'arcos_ss_download_zip',
+			'nonce'  => wp_create_nonce( self::NONCE_ACTION ),
+			'file'   => sanitize_file_name( $filename ),
+		], admin_url( 'admin-ajax.php' ) );
 	}
 
 	private static function get_base_storage_url() {
@@ -601,7 +614,7 @@ trait Arcos_Static_Sites_Admin {
 							<?php else : ?>
 								<?php foreach ( $zips as $zip_path ) :
 									$fname = basename( $zip_path );
-									$url   = trailingslashit( $storage_url ) . rawurlencode( $fname );
+									$url   = self::get_zip_download_url( $fname );
 									$size  = size_format( filesize( $zip_path ), 2 );
 									$mtime = date_i18n( 'Y-m-d H:i:s', filemtime( $zip_path ) );
 									$rel_meta = $releases[ $fname ] ?? [];
@@ -1395,6 +1408,27 @@ trait Arcos_Static_Sites_Admin {
 		wp_send_json_success();
 	}
 
+
+	public static function ajax_download_zip() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized', 403 );
+		}
+		$file = isset( $_GET['file'] ) ? sanitize_file_name( wp_unslash( $_GET['file'] ) ) : '';
+		if ( '' === $file || substr( $file, -4 ) !== '.zip' ) {
+			wp_die( 'Invalid archive name.', 400 );
+		}
+		$target = self::get_base_storage_dir() . '/' . $file;
+		if ( ! file_exists( $target ) || ! is_file( $target ) ) {
+			wp_die( 'Archive not found.', 404 );
+		}
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="' . $file . '"' );
+		header( 'Content-Length: ' . filesize( $target ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		readfile( $target );
+		exit;
+	}
 
 	public static function ajax_delete_zip() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
