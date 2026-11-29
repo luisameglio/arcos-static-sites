@@ -349,6 +349,7 @@ trait Arcos_Static_Sites_Admin {
 						<?php echo ! empty( $settings['enable_mcp_abilities'] ) ? 'ON' : 'OFF'; ?>
 					</span>
 				</button>
+				<button type="button" class="arcos-tab-btn" data-tab="about" role="tab">About</button>
 			</div>
 
 			<!-- TAB 1: EXPORT & DELIVERY -->
@@ -810,6 +811,25 @@ trait Arcos_Static_Sites_Admin {
 								<tr><td><code>arcos-static-sites/toggle-private-cms</code></td><td>Write</td><td>Lock or unlock the WordPress frontend (Private CMS Mode).</td></tr>
 							</tbody>
 						</table>
+					</div>
+				</div>
+			</div>
+
+			<!-- TAB 7: ABOUT -->
+			<div class="arcos-tab-panel" data-tab-panel="about">
+				<div class="arcos-card">
+					<h2 style="margin-top:0;">About Arcos Static Sites</h2>
+					<div class="arcos-subbox" style="margin-top:0;">
+						<p style="font-size:14px;line-height:1.6;margin-top:0;">
+							<strong>Arcos Static Sites</strong> is a free, open-source (GPLv2+) static site exporter built by <strong>Arcos Multimedia Group</strong> for the WordPress &amp; Bricks Builder community.
+						</p>
+						<p style="font-size:14px;line-height:1.6;">
+							We know the Bricks team is working on a built-in static export option—meanwhile, this plugin is here as a free, ready-to-use alternative today, and we plan to keep it free while continuing to add workflow features that a built-in exporter may not cover (such as Bricks &amp; Bricksforge Pro Forms REST bridging, client-side blog search/filtering/pagination, FTP/FTPS deployment, 1-click release rollbacks, Private CMS Mode, and Novamira/MCP abilities).
+						</p>
+						<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;">
+							<a href="https://buymeacoffee.com/luisameglio" target="_blank" rel="noopener noreferrer" class="button button-primary" style="background:#ffdd00;border-color:#e5c700;color:#0f172a;font-weight:700;">☕ Buy Me a Coffee (Donate)</a>
+							<a href="https://github.com/luisameglio/arcos-static-sites" target="_blank" rel="noopener noreferrer" class="button button-secondary">GitHub Repository &amp; Ideas</a>
+						</div>
 					</div>
 				</div>
 			</div>
