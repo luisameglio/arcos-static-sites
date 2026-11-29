@@ -45,6 +45,7 @@ trait Arcos_Static_Sites_Exporter {
 		$canonical_domain = isset( $_POST['canonical_domain'] ) ? esc_url_raw( wp_unslash( $_POST['canonical_domain'] ) ) : '';
 		$force_index      = ! isset( $_POST['force_index'] ) || '1' === $_POST['force_index'];
 		$gen_seo_files     = ! isset( $_POST['gen_seo_files'] ) || '1' === $_POST['gen_seo_files'];
+		$gen_htaccess_404  = ! isset( $_POST['gen_htaccess_404'] ) || '1' === $_POST['gen_htaccess_404'];
 		$gen_htaccess      = isset( $_POST['gen_htaccess'] ) && '1' === $_POST['gen_htaccess'];
 		$export_taxonomies = ! isset( $_POST['export_taxonomies'] ) || '1' === $_POST['export_taxonomies'];
 		$export_tags       = isset( $_POST['export_tags'] ) && '1' === $_POST['export_tags'];
@@ -110,8 +111,9 @@ trait Arcos_Static_Sites_Exporter {
 			'batch_size'         => $batch_size,
 			'canonical_domain'   => $canonical_domain,
 			'force_index'        => $force_index ? 1 : 0,
-			'generate_seo_files' => $gen_seo_files ? 1 : 0,
-			'generate_htaccess'  => $gen_htaccess ? 1 : 0,
+			'generate_seo_files'    => $gen_seo_files ? 1 : 0,
+			'generate_htaccess_404' => $gen_htaccess_404 ? 1 : 0,
+			'generate_htaccess'     => $gen_htaccess ? 1 : 0,
 			'export_taxonomies'  => $export_taxonomies ? 1 : 0,
 			'export_tags'        => $export_tags ? 1 : 0,
 			'ga4_id'             => $ga4_id,
@@ -325,6 +327,7 @@ trait Arcos_Static_Sites_Exporter {
 			'canonical_domain' => $canonical_domain,
 			'force_index'      => $force_index,
 			'gen_seo_files'    => $gen_seo_files,
+			'gen_htaccess_404' => $gen_htaccess_404,
 			'gen_htaccess'     => $gen_htaccess,
 			'ga4_id'           => $ga4_id,
 			'post_types'       => $post_types,
@@ -710,11 +713,14 @@ HTML;
 		return $html . "\n" . $script;
 	}
 
-	private static function generate_htaccess_file( $build_dir ) {
-		$ht = <<<'HT'
-# Arcos Static Sites — Caching, 404 & Compression
-ErrorDocument 404 /404.html
-
+	private static function generate_htaccess_file( $build_dir, $with_perf = true, $with_404 = true ) {
+		$parts = [];
+		if ( $with_404 ) {
+			$parts[] = "# Arcos Static Sites — 404 Page\nErrorDocument 404 /404.html";
+		}
+		if ( $with_perf ) {
+			$parts[] = <<<'HT'
+# Arcos Static Sites — Caching & Compression
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json application/xml image/svg+xml
 </IfModule>
@@ -743,7 +749,10 @@ ErrorDocument 404 /404.html
   </FilesMatch>
 </IfModule>
 HT;
-		file_put_contents( trailingslashit( $build_dir ) . '.htaccess', $ht . "\n" );
+		}
+		if ( ! empty( $parts ) ) {
+			file_put_contents( trailingslashit( $build_dir ) . '.htaccess', implode( "\n\n", $parts ) . "\n" );
+		}
 	}
 
 	private static function generate_blog_index( $build_dir, $job ) {
@@ -818,8 +827,8 @@ HT;
 		}
 		if ( is_array( $job ) ) {
 			self::generate_blog_index( $build_dir, $job );
-			if ( ! empty( $job['gen_htaccess'] ) ) {
-				self::generate_htaccess_file( $build_dir );
+			if ( ! empty( $job['gen_htaccess'] ) || ! empty( $job['gen_htaccess_404'] ) ) {
+				self::generate_htaccess_file( $build_dir, ! empty( $job['gen_htaccess'] ), ! empty( $job['gen_htaccess_404'] ) );
 			}
 		}
 

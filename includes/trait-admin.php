@@ -504,6 +504,10 @@ trait Arcos_Static_Sites_Admin {
 									<strong>Generate <code>sitemap.xml</code>, <code>robots.txt</code> &amp; <code>llms.txt</code></strong> (uses SEOPress PRO <code>llms.txt</code> template if configured)
 								</label>
 								<label style="display:block;margin-bottom:10px;">
+									<input type="checkbox" id="arcos-gen-htaccess-404" <?php checked( ! empty( $settings['generate_htaccess_404'] ) ); ?> />
+									<strong>Generate <code>.htaccess</code> 404 Rule</strong> — Adds <code>ErrorDocument 404 /404.html</code> so Apache/LiteSpeed serves your exported 404 page
+								</label>
+								<label style="display:block;margin-bottom:10px;">
 									<input type="checkbox" id="arcos-gen-htaccess" <?php checked( ! empty( $settings['generate_htaccess'] ) ); ?> />
 									<strong>Generate Optimized <code>.htaccess</code> (Caching &amp; Gzip)</strong> — Adds 1-year browser cache headers for static assets &amp; Gzip compression (Apache/LiteSpeed)
 								</label>
@@ -992,6 +996,7 @@ trait Arcos_Static_Sites_Admin {
 						canonical_domain: canonicalDomain,
 						force_index: forceIndex,
 						gen_seo_files: genSeoFiles,
+						gen_htaccess_404: document.getElementById('arcos-gen-htaccess-404') && document.getElementById('arcos-gen-htaccess-404').checked ? '1' : '0',
 						gen_htaccess: genHtaccess,
 						export_taxonomies: document.getElementById('arcos-export-taxonomies') && document.getElementById('arcos-export-taxonomies').checked ? '1' : '0',
 						export_tags: document.getElementById('arcos-export-tags') && document.getElementById('arcos-export-tags').checked ? '1' : '0',

@@ -4,13 +4,16 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.15
+Stable tag: 1.9.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds, Bricks + Bricksforge Pro Forms bridging, SEOPress SEO/GEO optimization, and client-side blog filtering.
 
 == Changelog ==
+
+= 1.9.16 =
+* Split `.htaccess` generation into **Generate `.htaccess` 404 Rule** (`ErrorDocument 404 /404.html`, enabled by default) and **Generate Optimized `.htaccess` (Caching & Gzip)** so users can enable 404 routing without adding caching/Gzip rules.
 
 = 1.9.15 =
 * Added automatic Bricks/WordPress **404 page** export (`404.html`) during Full Exports and global template updates, plus `ErrorDocument 404 /404.html` in the generated `.htaccess`.
