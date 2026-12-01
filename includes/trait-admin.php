@@ -1147,6 +1147,10 @@ trait Arcos_Static_Sites_Admin {
 						summaryHtml += 'Uploaded ' + finRes.data.ftp_files + ' file(s) via FTP. ';
 						log('Uploaded ' + finRes.data.ftp_files + ' file(s) via FTP to ' + finRes.data.ftp_dest);
 					}
+					if (finRes.data.deleted_files) {
+						summaryHtml += 'Removed ' + finRes.data.deleted_files + ' old file(s). ';
+						log('Removed ' + finRes.data.deleted_files + ' deleted/unpublished file(s).');
+					}
 					if (finRes.data.url) {
 						summaryHtml += '<a href="' + finRes.data.url + '" class="button button-primary" download>Download ' + finRes.data.filename + ' (' + finRes.data.size + ')</a>';
 						log('Archive created: ' + finRes.data.filename + ' (' + finRes.data.files + ' files, ' + finRes.data.size + ')');

@@ -210,15 +210,18 @@ trait Arcos_Static_Sites_Exporter {
 			$base_url .= '/';
 		}
 
-		$manifest     = self::get_manifest();
-		$prev_pages   = $manifest['pages'] ?? [];
-		$prev_assets  = $manifest['assets'] ?? [];
-		$export_sig   = $base_url . '|' . $canonical_domain . '|' . ( $force_index ? '1' : '0' ) . '|' . $ga4_id . '|' . ( $form_bridge ? '1' : '0' );
-		$global_hash  = self::compute_global_hash( $export_sig );
-		$global_dirty = empty( $manifest['global_hash'] ) || $manifest['global_hash'] !== $global_hash;
-		$note         = '';
+		$manifest        = self::get_manifest();
+		$prev_pages      = $manifest['pages'] ?? [];
+		$prev_page_paths = is_array( $manifest['page_paths'] ?? null ) ? $manifest['page_paths'] : [];
+		$prev_assets     = $manifest['assets'] ?? [];
+		$export_sig      = $base_url . '|' . $canonical_domain . '|' . ( $force_index ? '1' : '0' ) . '|' . $ga4_id . '|' . ( $form_bridge ? '1' : '0' );
+		$global_hash     = self::compute_global_hash( $export_sig );
+		$global_dirty    = empty( $manifest['global_hash'] ) || $manifest['global_hash'] !== $global_hash;
+		$note            = '';
 
-		$items = [];
+		$items          = [];
+		$deleted_paths  = [];
+		$new_page_paths = ( 'full' === $mode ) ? [] : $prev_page_paths;
 
 		if ( 'selected' === $mode ) {
 			foreach ( array_filter( $selected_ids ) as $pid ) {
@@ -254,8 +257,10 @@ trait Arcos_Static_Sites_Exporter {
 				$note = 'Global Header/Footer/Template or child style.css changed — refreshing all HTML pages (unchanged assets still skipped).';
 			}
 
-			$seen_urls   = [];
-			$wpml_langs  = has_filter( 'wpml_active_languages' ) ? apply_filters( 'wpml_active_languages', null, [ 'skip_missing' => 0 ] ) : null;
+			$seen_urls     = [];
+			$live_page_ids = [];
+			$home_path_rel = trim( (string) wp_parse_url( trailingslashit( home_url( '/' ) ), PHP_URL_PATH ), '/' );
+			$wpml_langs    = has_filter( 'wpml_active_languages' ) ? apply_filters( 'wpml_active_languages', null, [ 'skip_missing' => 0 ] ) : null;
 			$wpml_active = is_array( $wpml_langs ) && ! empty( $wpml_langs );
 			$wpml_orig   = $wpml_active ? apply_filters( 'wpml_current_language', null ) : null;
 			$lang_passes = $wpml_active ? array_keys( $wpml_langs ) : [ null ];
@@ -314,7 +319,12 @@ trait Arcos_Static_Sites_Exporter {
 					if ( ! $link || isset( $seen_urls[ $link ] ) ) {
 						continue;
 					}
-					$seen_urls[ $link ] = true;
+					$seen_urls[ $link ]          = true;
+					$live_page_ids[ $p->ID ]     = true;
+					$current_rel                 = self::url_to_rel_html_path( $link, $home_path_rel );
+					if ( ! empty( $prev_page_paths[ $p->ID ] ) && $prev_page_paths[ $p->ID ] !== $current_rel ) {
+						$deleted_paths[] = $prev_page_paths[ $p->ID ];
+					}
 					if ( 'full' === $mode || $global_dirty || empty( $prev_pages[ $p->ID ] ) || $prev_pages[ $p->ID ] !== $p->post_modified_gmt ) {
 						$items[] = [ 'id' => $p->ID, 'url' => $link, 'mod' => $p->post_modified_gmt ];
 					}
@@ -359,6 +369,21 @@ trait Arcos_Static_Sites_Exporter {
 
 			if ( $wpml_active && null !== $wpml_orig ) {
 				do_action( 'wpml_switch_language', $wpml_orig );
+			}
+
+			// Detect deleted/trashed/unpublished pages from previous manifest.
+			foreach ( $prev_page_paths as $old_pid => $old_rel ) {
+				if ( empty( $live_page_ids[ $old_pid ] ) ) {
+					$deleted_paths[] = $old_rel;
+					unset( $new_page_paths[ $old_pid ] );
+				}
+			}
+			$deleted_paths = array_values( array_unique( array_filter( $deleted_paths ) ) );
+
+			// If only deletions occurred in incremental mode, queue home so finalize runs cleanup & refreshes sitemap/blog-index.
+			if ( empty( $items ) && ! empty( $deleted_paths ) ) {
+				$items[] = [ 'id' => 0, 'url' => home_url( '/' ), 'mod' => gmdate( 'Y-m-d H:i:s' ) ];
+				$note    = count( $deleted_paths ) . ' deleted/unpublished page(s) will be removed from destination.';
 			}
 
 			// Queue Bricks/WordPress 404 page -> 404.html on full exports or global template changes.
@@ -410,7 +435,9 @@ trait Arcos_Static_Sites_Exporter {
 			'form_bridge'      => $form_bridge,
 			'global_hash'      => $global_hash,
 			'prev_assets'      => ( 'full' === $mode ) ? [] : $prev_assets,
-			'new_pages'        => ( 'full' === $mode ) ? [] : $prev_pages,
+			'new_pages'        => ( 'full' === $mode ) ? [] : array_intersect_key( $prev_pages, $new_page_paths ),
+			'new_page_paths'   => $new_page_paths,
+			'deleted_paths'    => $deleted_paths,
 			'new_assets'       => ( 'full' === $mode ) ? [] : $prev_assets,
 			'seen_assets'      => [],
 			'ftp'              => [
@@ -465,10 +492,11 @@ trait Arcos_Static_Sites_Exporter {
 		$form_bridge      = ! empty( $job['form_bridge'] );
 		$rest_endpoint    = rest_url( 'arcos-static/v1/submit' );
 
-		$prev_assets = $job['prev_assets'] ?? [];
-		$new_assets  = $job['new_assets'] ?? [];
-		$new_pages   = $job['new_pages'] ?? [];
-		$seen_assets = $job['seen_assets'] ?? [];
+		$prev_assets    = $job['prev_assets'] ?? [];
+		$new_assets     = $job['new_assets'] ?? [];
+		$new_pages      = $job['new_pages'] ?? [];
+		$new_page_paths = $job['new_page_paths'] ?? [];
+		$seen_assets    = $job['seen_assets'] ?? [];
 		$logs        = [];
 
 		foreach ( $slice as $item ) {
@@ -548,14 +576,16 @@ trait Arcos_Static_Sites_Exporter {
 			file_put_contents( $dest, $rewritten );
 
 			if ( $pid ) {
-				$new_pages[ $pid ] = $mod;
+				$new_pages[ $pid ]      = $mod;
+				$new_page_paths[ $pid ] = $rel_page;
 			}
 			$logs[] = 'OK: /' . $rel_page;
 		}
 
-		$job['seen_assets'] = $seen_assets;
-		$job['new_assets']  = $new_assets;
-		$job['new_pages']   = $new_pages;
+		$job['seen_assets']    = $seen_assets;
+		$job['new_assets']     = $new_assets;
+		$job['new_pages']      = $new_pages;
+		$job['new_page_paths'] = $new_page_paths;
 
 		if ( ! empty( $job['log_id'] ) ) {
 			self::append_export_log( $job['log_id'], $logs );
@@ -921,15 +951,17 @@ HT;
 		}
 
 		$response = [
-			'filename'     => '',
-			'url'          => '',
-			'size'         => '',
-			'files'        => 0,
-			'pushed_files' => 0,
-			'target_dir'   => $target_dir,
-			'ftp_files'    => 0,
-			'ftp_dest'     => '',
+			'filename'      => '',
+			'url'           => '',
+			'size'          => '',
+			'files'         => 0,
+			'pushed_files'  => 0,
+			'deleted_files' => 0,
+			'target_dir'    => $target_dir,
+			'ftp_files'     => 0,
+			'ftp_dest'      => '',
 		];
+		$deleted_paths = ( is_array( $job ) && ! empty( $job['deleted_paths'] ) && is_array( $job['deleted_paths'] ) ) ? $job['deleted_paths'] : [];
 
 		// 1. Direct push to live directory on same server
 		if ( ( 'push' === $delivery || 'both' === $delivery ) && $target_dir ) {
@@ -955,7 +987,23 @@ HT;
 					$pushed++;
 				}
 			}
-			$response['pushed_files'] = $pushed;
+			$deleted_local = 0;
+			foreach ( $deleted_paths as $del_rel ) {
+				$del_rel = ltrim( str_replace( '\\', '/', (string) $del_rel ), '/' );
+				if ( '' === $del_rel || 'index.html' === $del_rel || strpos( $del_rel, '..' ) !== false ) {
+					continue;
+				}
+				$del_file = trailingslashit( $target_dir ) . $del_rel;
+				if ( is_file( $del_file ) && @unlink( $del_file ) ) {
+					$deleted_local++;
+					$pdir = dirname( $del_file );
+					if ( realpath( $pdir ) !== realpath( $target_dir ) ) {
+						@rmdir( $pdir );
+					}
+				}
+			}
+			$response['pushed_files']  = $pushed;
+			$response['deleted_files'] = $deleted_local;
 		}
 
 		// 2. ZIP archive (if 'zip', 'both', or 'zip_ftp')
@@ -1008,14 +1056,17 @@ HT;
 
 		// 3. FTP / FTPS upload (if 'ftp' or 'zip_ftp')
 		if ( ( 'ftp' === $delivery || 'zip_ftp' === $delivery ) && is_array( $job ) && ! empty( $job['ftp'] ) ) {
-			$ftp_res = self::ftp_push_directory( $build_dir, $job['ftp'] );
+			$ftp_res = self::ftp_push_directory( $build_dir, $job['ftp'], $deleted_paths );
 			if ( is_wp_error( $ftp_res ) ) {
 				if ( ! empty( $job['log_id'] ) ) {
 					self::finish_export_log( $job['log_id'], 'failed', [ 'FTP ERROR: ' . $ftp_res->get_error_message() ] );
 				}
 				return new WP_Error( 'ftp_failed', 'FTP upload failed: ' . $ftp_res->get_error_message() );
 			}
-			$response['ftp_files'] = (int) $ftp_res;
+			$response['ftp_files'] = is_array( $ftp_res ) ? (int) $ftp_res['uploaded'] : (int) $ftp_res;
+			if ( is_array( $ftp_res ) && ! empty( $ftp_res['deleted'] ) ) {
+				$response['deleted_files'] += (int) $ftp_res['deleted'];
+			}
 			$response['ftp_dest']  = ( $job['ftp']['host'] ?? '' ) . ':' . ( $job['ftp']['path'] ?? '/' );
 		}
 
@@ -1024,6 +1075,7 @@ HT;
 				'last_export' => gmdate( 'Y-m-d H:i:s' ),
 				'global_hash' => $job['global_hash'] ?? self::compute_global_hash(),
 				'pages'       => $job['new_pages'] ?? [],
+				'page_paths'  => $job['new_page_paths'] ?? [],
 				'assets'      => $job['new_assets'] ?? [],
 			], false );
 		}
@@ -1035,6 +1087,9 @@ HT;
 			}
 			if ( ! empty( $response['ftp_files'] ) ) {
 				$summary[] = 'Uploaded ' . $response['ftp_files'] . ' file(s) via FTP to ' . ( $response['ftp_dest'] ?? '' );
+			}
+			if ( ! empty( $response['deleted_files'] ) ) {
+				$summary[] = 'Removed ' . $response['deleted_files'] . ' deleted/unpublished file(s)';
 			}
 			if ( ! empty( $response['filename'] ) ) {
 				$summary[] = 'Archive created: ' . $response['filename'] . ' (' . ( $response['files'] ?? 0 ) . ' files, ' . ( $response['size'] ?? '' ) . ')';

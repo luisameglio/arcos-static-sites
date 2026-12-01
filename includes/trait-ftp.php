@@ -61,7 +61,7 @@ trait Arcos_Static_Sites_FTP {
 		return true;
 	}
 
-	private static function ftp_push_directory( $local_dir, $cfg ) {
+	private static function ftp_push_directory( $local_dir, $cfg, $deleted_paths = [] ) {
 		$conn = self::ftp_connect_and_login( $cfg );
 		if ( is_wp_error( $conn ) ) {
 			return $conn;
@@ -101,8 +101,22 @@ trait Arcos_Static_Sites_FTP {
 			}
 			$uploaded++;
 		}
+		$deleted = 0;
+		foreach ( (array) $deleted_paths as $del_rel ) {
+			$del_rel = ltrim( str_replace( '\\', '/', (string) $del_rel ), '/' );
+			if ( '' === $del_rel || 'index.html' === $del_rel || strpos( $del_rel, '..' ) !== false ) {
+				continue;
+			}
+			$remote_del = ( '/' === $remote_root ? '' : $remote_root ) . '/' . $del_rel;
+			if ( @ftp_delete( $conn, $remote_del ) ) {
+				$deleted++;
+			}
+		}
 		@ftp_close( $conn );
-		return $uploaded;
+		return [
+			'uploaded' => $uploaded,
+			'deleted'  => $deleted,
+		];
 	}
 
 	public static function ajax_test_ftp() {
