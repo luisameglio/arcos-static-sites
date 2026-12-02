@@ -87,6 +87,13 @@ trait Arcos_Static_Sites_Updater {
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 200 !== $code ) {
+			if ( 403 === $code ) {
+				$fallback = self::fetch_latest_github_release_fallback();
+				if ( ! is_wp_error( $fallback ) ) {
+					set_transient( self::UPDATE_CACHE_KEY, $fallback, 6 * HOUR_IN_SECONDS );
+					return $fallback;
+				}
+			}
 			$body = json_decode( wp_remote_retrieve_body( $response ), true );
 			$msg  = is_array( $body ) && ! empty( $body['message'] ) ? $body['message'] : ( 'HTTP ' . $code );
 			if ( 404 === $code && '' === $token ) {
@@ -132,6 +139,36 @@ trait Arcos_Static_Sites_Updater {
 
 		set_transient( self::UPDATE_CACHE_KEY, $release, 6 * HOUR_IN_SECONDS );
 		return $release;
+	}
+
+	private static function fetch_latest_github_release_fallback() {
+		$web_url = 'https://github.com/' . self::GITHUB_REPO . '/releases/latest';
+		$resp    = wp_remote_get( $web_url, [
+			'timeout'     => 15,
+			'redirection' => 0,
+			'headers'     => [
+				'User-Agent' => 'WordPress/' . get_bloginfo( 'version' ) . '; ArcosStaticSites/' . self::VERSION,
+			],
+		] );
+		if ( is_wp_error( $resp ) ) {
+			return $resp;
+		}
+		$loc = (string) wp_remote_retrieve_header( $resp, 'location' );
+		if ( ! preg_match( '#/releases/tag/([^/?#]+)#', $loc, $m ) ) {
+			return new WP_Error( 'arcos_gh_fallback_failed', 'Could not resolve latest release tag from GitHub.' );
+		}
+		$tag     = rawurldecode( $m[1] );
+		$version = ltrim( $tag, 'vV' );
+		$package = 'https://github.com/' . self::GITHUB_REPO . '/releases/download/' . rawurlencode( $tag ) . '/arcos-static-sites.zip';
+
+		return [
+			'version'      => $version,
+			'tag_name'     => $tag,
+			'package'      => $package,
+			'html_url'     => 'https://github.com/' . self::GITHUB_REPO . '/releases/tag/' . rawurlencode( $tag ),
+			'published_at' => '',
+			'body'         => '',
+		];
 	}
 
 	private static function get_installed_version() {

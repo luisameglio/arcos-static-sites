@@ -671,9 +671,25 @@ trait Arcos_Static_Sites_Exporter {
       }
     });
     var titleEl = el.querySelector('h2, h3, h4, .brxe-heading');
-    if (titleEl) titleEl.textContent = p.title;
-    var excerptEl = el.querySelector('.brxe-post-excerpt, .brxe-text');
-    if (excerptEl && !excerptEl.querySelector('a')) excerptEl.textContent = p.excerpt || '';
+    if (titleEl) {
+      var titleLink = titleEl.querySelector('a');
+      if (titleLink) {
+        titleLink.textContent = p.title || '';
+      } else {
+        titleEl.textContent = p.title || '';
+      }
+    }
+    var excerptEl = el.querySelector('.brxe-post-excerpt, .brxe-text, .brxe-text-basic');
+    if (excerptEl && !excerptEl.querySelector('a') && !excerptEl.closest('.brxe-post-meta, .brxe-button')) {
+      excerptEl.textContent = p.excerpt || '';
+    }
+    var dateEl = el.querySelector('.brxe-post-meta .item, .post-meta .item, time');
+    if (dateEl && p.date) {
+      dateEl.textContent = p.date;
+    } else if (p.date) {
+      var metaEl = el.querySelector('.brxe-post-meta, .post-meta');
+      if (metaEl && !metaEl.children.length) metaEl.textContent = p.date;
+    }
     return el;
   }
 
