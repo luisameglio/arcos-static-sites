@@ -1282,13 +1282,25 @@ HT;
 		$xml .= "</urlset>\n";
 		file_put_contents( $build_dir . '/sitemap.xml', $xml );
 
-		// 2. robots.txt
+		// 2. robots.txt (pull from SEOPress PRO if enabled & configured, else default)
 		$sitemap_loc = $base_url . 'sitemap.xml';
-		$robots      = "User-agent: *\nAllow: /\n\nSitemap: " . $sitemap_loc . "\n";
+		$sp_pro      = get_option( 'seopress_pro_option_name', [] );
+		$sp_robots   = ( is_array( $sp_pro ) && ! empty( $sp_pro['seopress_robots_enable'] ) && ! empty( $sp_pro['seopress_robots_file'] ) )
+			? trim( (string) $sp_pro['seopress_robots_file'] )
+			: '';
+		if ( '' !== $sp_robots ) {
+			$robots = self::rewrite_urls( $sp_robots, $home, $base_url, $home_path );
+			$robots = str_ireplace( [ 'sitemaps.xml', 'sitemap_index.xml' ], 'sitemap.xml', $robots );
+			if ( stripos( $robots, 'Sitemap:' ) === false ) {
+				$robots .= "\n\nSitemap: " . $sitemap_loc;
+			}
+			$robots .= "\n";
+		} else {
+			$robots = "User-agent: *\nAllow: /\n\nSitemap: " . $sitemap_loc . "\n";
+		}
 		file_put_contents( $build_dir . '/robots.txt', $robots );
 
 		// 3. llms.txt (pull from SEOPress PRO if available, else generate clean Markdown summary)
-		$sp_pro = get_option( 'seopress_pro_option_name', [] );
 		$llms   = is_array( $sp_pro ) && ! empty( $sp_pro['seopress_llms_file'] ) ? (string) $sp_pro['seopress_llms_file'] : '';
 		if ( '' !== trim( $llms ) ) {
 			$latest_md = '';
