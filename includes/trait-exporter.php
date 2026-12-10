@@ -1260,15 +1260,44 @@ HT;
 		$base_url  = $canonical ? trailingslashit( $canonical ) : trailingslashit( $job['base_url'] );
 		$pts       = ! empty( $job['post_types'] ) ? $job['post_types'] : [ 'page', 'post' ];
 
-		// 1. sitemap.xml
-		$posts = get_posts( [
-			'post_type'      => $pts,
-			'post_status'    => 'publish',
-			'posts_per_page' => -1,
-			'orderby'        => 'post_modified_gmt',
-			'order'          => 'DESC',
-		] );
-		$xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+		// 1. sitemap.xml (all selected post types across all Polylang/WPML languages)
+		$wpml_langs  = has_filter( 'wpml_active_languages' ) ? apply_filters( 'wpml_active_languages', null, [ 'skip_missing' => 0 ] ) : null;
+		$wpml_active = is_array( $wpml_langs ) && ! empty( $wpml_langs );
+		$wpml_orig   = $wpml_active ? apply_filters( 'wpml_current_language', null ) : null;
+		$lang_passes = $wpml_active ? array_keys( $wpml_langs ) : [ null ];
+
+		$posts      = [];
+		$seen_posts = [];
+		foreach ( $lang_passes as $lang_code ) {
+			if ( $wpml_active && null !== $lang_code ) {
+				do_action( 'wpml_switch_language', $lang_code );
+			}
+			foreach ( $pts as $pt ) {
+				$q_args = [
+					'post_type'        => $pt,
+					'post_status'      => 'publish',
+					'posts_per_page'   => -1,
+					'orderby'          => 'post_modified_gmt',
+					'order'            => 'DESC',
+					'suppress_filters' => ! $wpml_active,
+				];
+				if ( ! $wpml_active ) {
+					$q_args['lang'] = '';
+				}
+				foreach ( get_posts( $q_args ) as $p ) {
+					if ( ! isset( $seen_posts[ $p->ID ] ) ) {
+						$seen_posts[ $p->ID ] = true;
+						$posts[]              = $p;
+					}
+				}
+			}
+		}
+		if ( $wpml_active && null !== $wpml_orig ) {
+			do_action( 'wpml_switch_language', $wpml_orig );
+		}
+
+		$xml       = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+		$seen_locs = [];
 		foreach ( $posts as $p ) {
 			if ( 'yes' === get_post_meta( $p->ID, '_seopress_robots_index', true ) ) {
 				continue;
@@ -1276,6 +1305,10 @@ HT;
 			$rel_path = self::url_to_rel_html_path( get_permalink( $p->ID ), $home_path );
 			$loc_path = ( 'index.html' === $rel_path ) ? '' : preg_replace( '#/index\.html$#', '/', $rel_path );
 			$loc      = $base_url . ltrim( $loc_path, '/' );
+			if ( isset( $seen_locs[ $loc ] ) ) {
+				continue;
+			}
+			$seen_locs[ $loc ] = true;
 			$lastmod  = mysql2date( 'Y-m-d\TH:i:s+00:00', $p->post_modified_gmt, false );
 			$xml     .= "  <url>\n    <loc>" . esc_xml( $loc ) . "</loc>\n    <lastmod>" . esc_xml( $lastmod ) . "</lastmod>\n  </url>\n";
 		}
