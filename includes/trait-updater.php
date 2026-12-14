@@ -66,7 +66,15 @@ trait Arcos_Static_Sites_Updater {
 			}
 		}
 
-		$token   = self::get_github_token();
+		$token = self::get_github_token();
+		if ( '' === $token ) {
+			$web_release = self::fetch_latest_github_release_fallback();
+			if ( ! is_wp_error( $web_release ) ) {
+				set_transient( self::UPDATE_CACHE_KEY, $web_release, 6 * HOUR_IN_SECONDS );
+				return $web_release;
+			}
+		}
+
 		$headers = [
 			'Accept'     => 'application/vnd.github+json',
 			'User-Agent' => 'WordPress/' . get_bloginfo( 'version' ) . '; ArcosStaticSites/' . self::VERSION,
@@ -87,7 +95,7 @@ trait Arcos_Static_Sites_Updater {
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 200 !== $code ) {
-			if ( 403 === $code ) {
+			if ( 403 === $code || 429 === $code ) {
 				$fallback = self::fetch_latest_github_release_fallback();
 				if ( ! is_wp_error( $fallback ) ) {
 					set_transient( self::UPDATE_CACHE_KEY, $fallback, 6 * HOUR_IN_SECONDS );
