@@ -1261,7 +1261,26 @@ HT;
 		$base_url  = $canonical ? trailingslashit( $canonical ) : trailingslashit( $job['base_url'] );
 		$pts       = ! empty( $job['post_types'] ) ? $job['post_types'] : [ 'page', 'post' ];
 
-		// 1. sitemap.xml (all selected post types across all Polylang/WPML languages)
+		// 1. sitemap.xml (all selected post types across all Polylang/WPML languages, respecting SEOPress exclusions)
+		$sp_xml_opt    = get_option( 'seopress_xml_sitemap_option_name', [] );
+		$sp_titles_opt = get_option( 'seopress_titles_option_name', [] );
+		$sp_pt_list    = ( is_array( $sp_xml_opt ) && ! empty( $sp_xml_opt['seopress_xml_sitemap_post_types_list'] ) && is_array( $sp_xml_opt['seopress_xml_sitemap_post_types_list'] ) )
+			? $sp_xml_opt['seopress_xml_sitemap_post_types_list']
+			: [];
+		$sp_single_t   = ( is_array( $sp_titles_opt ) && ! empty( $sp_titles_opt['seopress_titles_single_titles'] ) && is_array( $sp_titles_opt['seopress_titles_single_titles'] ) )
+			? $sp_titles_opt['seopress_titles_single_titles']
+			: [];
+		$sitemap_pts   = [];
+		foreach ( $pts as $pt ) {
+			if ( ! empty( $sp_pt_list ) && isset( $sp_pt_list[ $pt ] ) && empty( $sp_pt_list[ $pt ]['include'] ) ) {
+				continue;
+			}
+			if ( ! empty( $sp_single_t[ $pt ]['noindex'] ) ) {
+				continue;
+			}
+			$sitemap_pts[] = $pt;
+		}
+
 		$wpml_langs  = has_filter( 'wpml_active_languages' ) ? apply_filters( 'wpml_active_languages', null, [ 'skip_missing' => 0 ] ) : null;
 		$wpml_active = is_array( $wpml_langs ) && ! empty( $wpml_langs );
 		$wpml_orig   = $wpml_active ? apply_filters( 'wpml_current_language', null ) : null;
@@ -1273,7 +1292,7 @@ HT;
 			if ( $wpml_active && null !== $lang_code ) {
 				do_action( 'wpml_switch_language', $lang_code );
 			}
-			foreach ( $pts as $pt ) {
+			foreach ( $sitemap_pts as $pt ) {
 				$q_args = [
 					'post_type'        => $pt,
 					'post_status'      => 'publish',
@@ -1316,12 +1335,21 @@ HT;
 		$xml .= "</urlset>\n";
 		file_put_contents( $build_dir . '/sitemap.xml', $xml );
 
-		// 2. robots.txt (pull from SEOPress PRO if enabled & configured, else default)
+		// 2. robots.txt (SEOPress PRO option -> physical ABSPATH/robots.txt -> robots_txt filter -> default)
 		$sitemap_loc = $base_url . 'sitemap.xml';
 		$sp_pro      = get_option( 'seopress_pro_option_name', [] );
 		$sp_robots   = ( is_array( $sp_pro ) && ! empty( $sp_pro['seopress_robots_enable'] ) && ! empty( $sp_pro['seopress_robots_file'] ) )
 			? trim( (string) $sp_pro['seopress_robots_file'] )
 			: '';
+		if ( '' === $sp_robots && file_exists( ABSPATH . 'robots.txt' ) ) {
+			$sp_robots = trim( (string) @file_get_contents( ABSPATH . 'robots.txt' ) );
+		}
+		if ( '' === $sp_robots ) {
+			$filtered_robots = trim( (string) apply_filters( 'robots_txt', '', true ) );
+			if ( '' !== $filtered_robots ) {
+				$sp_robots = $filtered_robots;
+			}
+		}
 		if ( '' !== $sp_robots ) {
 			$robots = self::rewrite_urls( $sp_robots, $home, $base_url, $home_path );
 			$robots = str_ireplace( [ 'sitemaps.xml', 'sitemap_index.xml' ], 'sitemap.xml', $robots );
