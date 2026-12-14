@@ -539,9 +539,13 @@ trait Arcos_Static_Sites_Admin {
 						<tr>
 							<th scope="row">Post Types to Export</th>
 							<td>
-								<?php foreach ( $post_types as $pt ) : ?>
+								<?php
+								$saved_pts = ! empty( $settings['post_types'] ) && is_array( $settings['post_types'] ) ? $settings['post_types'] : [];
+								foreach ( $post_types as $pt ) :
+									$pt_checked = empty( $saved_pts ) || in_array( $pt->name, $saved_pts, true );
+								?>
 									<label style="display:inline-block;margin-right:16px;">
-										<input type="checkbox" class="arcos-pt" value="<?php echo esc_attr( $pt->name ); ?>" checked />
+										<input type="checkbox" class="arcos-pt" value="<?php echo esc_attr( $pt->name ); ?>" <?php checked( $pt_checked ); ?> />
 										<?php echo esc_html( $pt->labels->name ); ?> (<code><?php echo esc_html( $pt->name ); ?></code>)
 									</label>
 								<?php endforeach; ?>
@@ -597,7 +601,10 @@ trait Arcos_Static_Sites_Admin {
 							</td>
 						</tr>
 					</table>
-					<p class="description" style="margin-top:12px;">Settings on this tab are automatically saved when you click <strong>Run Static Export</strong> on the <strong>Export &amp; Delivery</strong> tab (Private CMS Mode saves immediately).</p>
+					<div class="arcos-action-bar">
+						<button type="button" id="arcos-save-settings-btn" class="button button-primary">Save Settings</button>
+						<span id="arcos-settings-status" style="font-size:12px;font-weight:600;color:#475569;">Settings auto-save when changed.</span>
+					</div>
 				</div>
 			</div>
 
@@ -1268,6 +1275,52 @@ trait Arcos_Static_Sites_Admin {
 				});
 			}
 
+			const saveSettingsBtn = document.getElementById('arcos-save-settings-btn');
+			const settingsStatus  = document.getElementById('arcos-settings-status');
+			async function saveTab2Settings() {
+				if (!settingsStatus) return;
+				settingsStatus.textContent = 'Saving...';
+				settingsStatus.style.color = '#475569';
+				try {
+					const pts = Array.from(document.querySelectorAll('.arcos-pt:checked')).map(el => el.value);
+					const res = await postAction('arcos_ss_save_settings', {
+						canonical_domain: document.getElementById('arcos-canonical-domain').value.trim(),
+						force_index: document.getElementById('arcos-force-index').checked ? '1' : '0',
+						gen_seo_files: document.getElementById('arcos-gen-seo-files').checked ? '1' : '0',
+						gen_htaccess_404: document.getElementById('arcos-gen-htaccess-404').checked ? '1' : '0',
+						gen_htaccess: document.getElementById('arcos-gen-htaccess').checked ? '1' : '0',
+						export_taxonomies: document.getElementById('arcos-export-taxonomies').checked ? '1' : '0',
+						export_tags: document.getElementById('arcos-export-tags').checked ? '1' : '0',
+						ga4_id: document.getElementById('arcos-ga4-id').value.trim(),
+						post_types: pts,
+						pagespeed_off: document.getElementById('arcos-pagespeed-off').checked ? '1' : '0',
+						batch_size: document.getElementById('arcos-batch-size').value,
+						form_bridge: document.getElementById('arcos-form-bridge').checked ? '1' : '0',
+						allowed_origins: document.getElementById('arcos-allowed-origins').value.trim() || '*'
+					});
+					if (res.success) {
+						settingsStatus.textContent = '✓ Settings saved.';
+						settingsStatus.style.color = '#15803d';
+					} else {
+						settingsStatus.textContent = res.data || 'Failed to save settings.';
+						settingsStatus.style.color = '#b91c1c';
+					}
+				} catch (err) {
+					settingsStatus.textContent = err.message || 'Failed to save settings.';
+					settingsStatus.style.color = '#b91c1c';
+				}
+			}
+			if (saveSettingsBtn) {
+				saveSettingsBtn.addEventListener('click', saveTab2Settings);
+				const tab2Panel = document.querySelector('[data-tab-panel="settings"]');
+				if (tab2Panel) {
+					tab2Panel.querySelectorAll('input, select').forEach(el => {
+						if (el.id === 'arcos-private-cms') return;
+						el.addEventListener('change', saveTab2Settings);
+					});
+				}
+			}
+
 			const ghTokenInput = document.getElementById('arcos-github-token');
 			const saveTokenBtn = document.getElementById('arcos-save-token');
 			const clearTokenBtn = document.getElementById('arcos-clear-token');
@@ -1431,6 +1484,37 @@ trait Arcos_Static_Sites_Admin {
 		}
 		$settings                         = self::get_settings();
 		$settings['enable_mcp_abilities'] = ( isset( $_POST['enabled'] ) && '1' === $_POST['enabled'] ) ? 1 : 0;
+		update_option( self::OPT_KEY, $settings );
+		wp_send_json_success();
+	}
+
+	public static function ajax_save_settings() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( 'Unauthorized' );
+		}
+		$settings         = self::get_settings();
+		$canonical_domain = isset( $_POST['canonical_domain'] ) ? esc_url_raw( wp_unslash( $_POST['canonical_domain'] ) ) : '';
+		if ( '' !== $canonical_domain ) {
+			$canonical_domain = untrailingslashit( $canonical_domain );
+		}
+		$allowed_origins = isset( $_POST['allowed_origins'] ) ? sanitize_text_field( wp_unslash( $_POST['allowed_origins'] ) ) : '*';
+		$post_types      = isset( $_POST['post_types'] ) ? array_values( array_filter( array_map( 'sanitize_key', (array) $_POST['post_types'] ) ) ) : [];
+
+		$settings['canonical_domain']      = $canonical_domain;
+		$settings['force_index']           = ( isset( $_POST['force_index'] ) && '1' === $_POST['force_index'] ) ? 1 : 0;
+		$settings['generate_seo_files']    = ( isset( $_POST['gen_seo_files'] ) && '1' === $_POST['gen_seo_files'] ) ? 1 : 0;
+		$settings['generate_htaccess_404'] = ( isset( $_POST['gen_htaccess_404'] ) && '1' === $_POST['gen_htaccess_404'] ) ? 1 : 0;
+		$settings['generate_htaccess']     = ( isset( $_POST['gen_htaccess'] ) && '1' === $_POST['gen_htaccess'] ) ? 1 : 0;
+		$settings['export_taxonomies']     = ( isset( $_POST['export_taxonomies'] ) && '1' === $_POST['export_taxonomies'] ) ? 1 : 0;
+		$settings['export_tags']           = ( isset( $_POST['export_tags'] ) && '1' === $_POST['export_tags'] ) ? 1 : 0;
+		$settings['ga4_id']                = isset( $_POST['ga4_id'] ) ? sanitize_text_field( wp_unslash( $_POST['ga4_id'] ) ) : '';
+		$settings['post_types']            = $post_types;
+		$settings['pagespeed_off']         = ( isset( $_POST['pagespeed_off'] ) && '1' === $_POST['pagespeed_off'] ) ? 1 : 0;
+		$settings['batch_size']            = isset( $_POST['batch_size'] ) ? max( 1, min( 12, (int) $_POST['batch_size'] ) ) : 4;
+		$settings['enable_form_bridge']    = ( isset( $_POST['form_bridge'] ) && '1' === $_POST['form_bridge'] ) ? 1 : 0;
+		$settings['allowed_origins']       = '' !== $allowed_origins ? $allowed_origins : '*';
+
 		update_option( self::OPT_KEY, $settings );
 		wp_send_json_success();
 	}

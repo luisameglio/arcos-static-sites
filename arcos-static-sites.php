@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arcos Static Sites
  * Description: Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds and Bricks + ACF dynamic tag form bridging.
- * Version: 1.9.25
+ * Version: 1.9.26
  * Author: Arcos Multimedia Group
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/luisameglio/arcos-static-sites
@@ -35,7 +35,7 @@ class Arcos_Static_Sites {
 	use Arcos_Static_Sites_Abilities;
 
 
-	const VERSION          = '1.9.25';
+	const VERSION          = '1.9.26';
 	const GITHUB_REPO      = 'luisameglio/arcos-static-sites';
 	const UPDATE_CACHE_KEY = 'arcos_static_sites_gh_update';
 	const NONCE_ACTION     = 'arcos_static_sites_nonce';
@@ -66,6 +66,7 @@ class Arcos_Static_Sites {
 		add_action( 'wp_ajax_arcos_ss_reset_manifest', [ __CLASS__, 'ajax_reset_manifest' ] );
 		add_action( 'wp_ajax_arcos_ss_check_dir', [ __CLASS__, 'ajax_check_dir' ] );
 		add_action( 'wp_ajax_arcos_ss_save_lock', [ __CLASS__, 'ajax_save_lock' ] );
+		add_action( 'wp_ajax_arcos_ss_save_settings', [ __CLASS__, 'ajax_save_settings' ] );
 		add_action( 'wp_ajax_arcos_ss_save_github_token', [ __CLASS__, 'ajax_save_github_token' ] );
 		add_action( 'wp_ajax_arcos_ss_check_updates', [ __CLASS__, 'ajax_check_updates' ] );
 		add_action( 'wp_ajax_arcos_ss_get_log', [ __CLASS__, 'ajax_get_log' ] );
@@ -95,9 +96,10 @@ class Arcos_Static_Sites {
 			'generate_seo_files'    => 1,
 			'generate_htaccess_404' => 1,
 			'generate_htaccess'     => 0,
-			'export_taxonomies'  => 1,
-			'export_tags'        => 0,
-			'ga4_id'             => '',
+			'export_taxonomies'    => 1,
+			'export_tags'          => 0,
+			'post_types'           => [],
+			'ga4_id'               => '',
 			'private_cms_mode'     => 0,
 			'enable_mcp_abilities' => 0,
 			'github_token'         => '',
