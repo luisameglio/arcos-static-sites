@@ -1335,7 +1335,7 @@ HT;
 		$xml .= "</urlset>\n";
 		file_put_contents( $build_dir . '/sitemap.xml', $xml );
 
-		// 2. robots.txt (SEOPress PRO option -> physical ABSPATH/robots.txt -> robots_txt filter -> default)
+		// 2. robots.txt (SEOPress PRO option -> physical ABSPATH/robots.txt -> live /robots.txt -> robots_txt filter -> default)
 		$sitemap_loc = $base_url . 'sitemap.xml';
 		$sp_pro      = get_option( 'seopress_pro_option_name', [] );
 		$sp_robots   = ( is_array( $sp_pro ) && ! empty( $sp_pro['seopress_robots_enable'] ) && ! empty( $sp_pro['seopress_robots_file'] ) )
@@ -1343,6 +1343,23 @@ HT;
 			: '';
 		if ( '' === $sp_robots && file_exists( ABSPATH . 'robots.txt' ) ) {
 			$sp_robots = trim( (string) @file_get_contents( ABSPATH . 'robots.txt' ) );
+		}
+		if ( '' === $sp_robots ) {
+			$robots_url = home_url( '/robots.txt' );
+			if ( ! empty( self::get_settings()['private_cms_mode'] ) ) {
+				$robots_url = add_query_arg( 'arcos_export_token', self::get_export_token(), $robots_url );
+			}
+			$r_resp = wp_remote_get( $robots_url, [
+				'timeout'   => 10,
+				'sslverify' => false,
+				'headers'   => [ 'X-Arcos-Export-Token' => self::get_export_token() ],
+			] );
+			if ( ! is_wp_error( $r_resp ) && 200 === (int) wp_remote_retrieve_response_code( $r_resp ) ) {
+				$r_body = trim( (string) wp_remote_retrieve_body( $r_resp ) );
+				if ( '' !== $r_body && stripos( $r_body, 'User-agent:' ) !== false ) {
+					$sp_robots = $r_body;
+				}
+			}
 		}
 		if ( '' === $sp_robots ) {
 			$filtered_robots = trim( (string) apply_filters( 'robots_txt', '', true ) );
@@ -1376,6 +1393,8 @@ HT;
 				[ get_bloginfo( 'name' ), get_bloginfo( 'description' ), gmdate( 'Y-m-d' ), $base_url, trim( $latest_md ), $sitemap_loc ],
 				$llms
 			);
+			$llms = self::rewrite_urls( $llms, $home, $base_url, $home_path );
+			$llms = str_ireplace( [ 'sitemaps.xml', 'sitemap_index.xml' ], 'sitemap.xml', $llms );
 		} else {
 			$llms = '# ' . get_bloginfo( 'name' ) . "\n\n> " . get_bloginfo( 'description' ) . "\n\nSitemap: " . $sitemap_loc . "\n";
 		}

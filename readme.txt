@@ -4,7 +4,7 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.28
+Stable tag: 1.9.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,10 @@ Arcos Static Sites is designed with WordPress security best practices:
 * **Credential Handling:** Saved FTP passwords and optional GitHub tokens are never echoed back into HTML `value=""` attributes, and GitHub tokens can optionally be defined in `wp-config.php` (`ARCOS_STATIC_SITES_GITHUB_TOKEN`). FTPS (SSL/TLS) is supported and recommended for remote deployments.
 
 == Changelog ==
+
+= 1.9.29 =
+* Fixed `llms.txt` not rewriting WordPress subdirectory URLs (e.g. `/qtydmows/`) to the static root/production domain.
+* Added live `/robots.txt` loopback fallback in `generate_seo_files()` so virtual SEOPress PRO `robots.txt` rules are always captured even if SEOPress stores its toggle under a different option key.
 
 = 1.9.28 =
 * Enhanced `generate_seo_files()` so `sitemap.xml` respects SEOPress XML Sitemap post-type exclusions (`seopress_xml_sitemap_post_types_list`) and global post-type `noindex` settings (`seopress_titles_single_titles`), and `robots.txt` checks SEOPress PRO, physical `ABSPATH/robots.txt`, and WordPress's `robots_txt` filter before falling back to the default.
