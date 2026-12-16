@@ -524,6 +524,10 @@ trait Arcos_Static_Sites_Admin {
 									<strong>Generate <code>sitemap.xml</code>, <code>robots.txt</code> &amp; <code>llms.txt</code></strong> (uses SEOPress PRO <code>llms.txt</code> template if configured)
 								</label>
 								<label style="display:block;margin-bottom:10px;">
+									<input type="checkbox" id="arcos-gen-redirects" <?php checked( ! empty( $settings['generate_redirects'] ) ); ?> />
+									<strong>Export SEOPress Redirections</strong> — Writes enabled SEOPress <code>301</code>/<code>302</code>/<code>307</code>/<code>410</code> redirects into <code>.htaccess</code> and <code>_redirects</code>
+								</label>
+								<label style="display:block;margin-bottom:10px;">
 									<input type="checkbox" id="arcos-gen-htaccess-404" <?php checked( ! empty( $settings['generate_htaccess_404'] ) ); ?> />
 									<strong>Generate <code>.htaccess</code> 404 Rule</strong> — Adds <code>ErrorDocument 404 /404.html</code> so Apache/LiteSpeed serves your exported 404 page
 								</label>
@@ -1080,6 +1084,7 @@ trait Arcos_Static_Sites_Admin {
 						canonical_domain: canonicalDomain,
 						force_index: forceIndex,
 						gen_seo_files: genSeoFiles,
+						gen_redirects: document.getElementById('arcos-gen-redirects') && document.getElementById('arcos-gen-redirects').checked ? '1' : '0',
 						gen_htaccess_404: document.getElementById('arcos-gen-htaccess-404') && document.getElementById('arcos-gen-htaccess-404').checked ? '1' : '0',
 						gen_htaccess: genHtaccess,
 						export_taxonomies: document.getElementById('arcos-export-taxonomies') && document.getElementById('arcos-export-taxonomies').checked ? '1' : '0',
@@ -1287,6 +1292,7 @@ trait Arcos_Static_Sites_Admin {
 						canonical_domain: document.getElementById('arcos-canonical-domain').value.trim(),
 						force_index: document.getElementById('arcos-force-index').checked ? '1' : '0',
 						gen_seo_files: document.getElementById('arcos-gen-seo-files').checked ? '1' : '0',
+						gen_redirects: document.getElementById('arcos-gen-redirects') && document.getElementById('arcos-gen-redirects').checked ? '1' : '0',
 						gen_htaccess_404: document.getElementById('arcos-gen-htaccess-404').checked ? '1' : '0',
 						gen_htaccess: document.getElementById('arcos-gen-htaccess').checked ? '1' : '0',
 						export_taxonomies: document.getElementById('arcos-export-taxonomies').checked ? '1' : '0',
@@ -1504,6 +1510,7 @@ trait Arcos_Static_Sites_Admin {
 		$settings['canonical_domain']      = $canonical_domain;
 		$settings['force_index']           = ( isset( $_POST['force_index'] ) && '1' === $_POST['force_index'] ) ? 1 : 0;
 		$settings['generate_seo_files']    = ( isset( $_POST['gen_seo_files'] ) && '1' === $_POST['gen_seo_files'] ) ? 1 : 0;
+		$settings['generate_redirects']    = ( isset( $_POST['gen_redirects'] ) && '1' === $_POST['gen_redirects'] ) ? 1 : 0;
 		$settings['generate_htaccess_404'] = ( isset( $_POST['gen_htaccess_404'] ) && '1' === $_POST['gen_htaccess_404'] ) ? 1 : 0;
 		$settings['generate_htaccess']     = ( isset( $_POST['gen_htaccess'] ) && '1' === $_POST['gen_htaccess'] ) ? 1 : 0;
 		$settings['export_taxonomies']     = ( isset( $_POST['export_taxonomies'] ) && '1' === $_POST['export_taxonomies'] ) ? 1 : 0;
