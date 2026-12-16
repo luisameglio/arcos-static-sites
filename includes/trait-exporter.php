@@ -22,9 +22,12 @@ trait Arcos_Static_Sites_Exporter {
 		$menu_locs   = maybe_serialize( get_theme_mod( 'nav_menu_locations', [] ) );
 		$bricks_glob = maybe_serialize( get_option( 'bricks_global_settings', [] ) ) . maybe_serialize( get_option( 'bricks_global_classes', [] ) );
 		$acf_opts    = maybe_serialize( $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'options\_%' ORDER BY option_name" ) );
+		$redir_sig   = (string) $wpdb->get_var(
+			"SELECT CONCAT(COALESCE(MAX(post_modified_gmt),''), ':', COUNT(*)) FROM {$wpdb->posts} WHERE post_type = 'seopress_404' AND post_status = 'publish'"
+		);
 		$style_file  = get_stylesheet_directory() . '/style.css';
 		$style_mtime = file_exists( $style_file ) ? (string) filemtime( $style_file ) : '0';
-		return md5( $tpl_mod . '|' . $menu_sig . '|' . $menu_locs . '|' . $bricks_glob . '|' . $acf_opts . '|' . $style_mtime . '|' . $export_sig );
+		return md5( $tpl_mod . '|' . $menu_sig . '|' . $menu_locs . '|' . $bricks_glob . '|' . $acf_opts . '|' . $redir_sig . '|' . $style_mtime . '|' . $export_sig );
 	}
 
 
@@ -51,6 +54,7 @@ trait Arcos_Static_Sites_Exporter {
 			'canonical_domain'  => (string) $settings['canonical_domain'],
 			'force_index'       => ! empty( $settings['force_index'] ) ? '1' : '0',
 			'gen_seo_files'     => ! empty( $settings['generate_seo_files'] ) ? '1' : '0',
+			'gen_redirects'     => ! empty( $settings['generate_redirects'] ) ? '1' : '0',
 			'gen_htaccess_404'  => ! empty( $settings['generate_htaccess_404'] ) ? '1' : '0',
 			'gen_htaccess'      => ! empty( $settings['generate_htaccess'] ) ? '1' : '0',
 			'export_taxonomies' => ! empty( $settings['export_taxonomies'] ) ? '1' : '0',
@@ -119,6 +123,7 @@ trait Arcos_Static_Sites_Exporter {
 		$canonical_domain = isset( $_POST['canonical_domain'] ) ? esc_url_raw( wp_unslash( $_POST['canonical_domain'] ) ) : '';
 		$force_index      = ! isset( $_POST['force_index'] ) || '1' === $_POST['force_index'];
 		$gen_seo_files     = ! isset( $_POST['gen_seo_files'] ) || '1' === $_POST['gen_seo_files'];
+		$gen_redirects     = ! isset( $_POST['gen_redirects'] ) || '1' === $_POST['gen_redirects'];
 		$gen_htaccess_404  = ! isset( $_POST['gen_htaccess_404'] ) || '1' === $_POST['gen_htaccess_404'];
 		$gen_htaccess      = isset( $_POST['gen_htaccess'] ) && '1' === $_POST['gen_htaccess'];
 		$export_taxonomies = ! isset( $_POST['export_taxonomies'] ) || '1' === $_POST['export_taxonomies'];
@@ -186,6 +191,7 @@ trait Arcos_Static_Sites_Exporter {
 			'canonical_domain'   => $canonical_domain,
 			'force_index'        => $force_index ? 1 : 0,
 			'generate_seo_files'    => $gen_seo_files ? 1 : 0,
+			'generate_redirects'    => $gen_redirects ? 1 : 0,
 			'generate_htaccess_404' => $gen_htaccess_404 ? 1 : 0,
 			'generate_htaccess'     => $gen_htaccess ? 1 : 0,
 			'export_taxonomies'     => $export_taxonomies ? 1 : 0,
@@ -428,6 +434,7 @@ trait Arcos_Static_Sites_Exporter {
 			'canonical_domain' => $canonical_domain,
 			'force_index'      => $force_index,
 			'gen_seo_files'    => $gen_seo_files,
+			'gen_redirects'    => $gen_redirects,
 			'gen_htaccess_404' => $gen_htaccess_404,
 			'gen_htaccess'     => $gen_htaccess,
 			'ga4_id'           => $ga4_id,
@@ -840,10 +847,87 @@ HTML;
 		return $html . "\n" . $script;
 	}
 
-	private static function generate_htaccess_file( $build_dir, $with_perf = true, $with_404 = true ) {
+	private static function get_seopress_redirects( $job ) {
+		$rows = get_posts( [
+			'post_type'        => 'seopress_404',
+			'post_status'      => 'publish',
+			'posts_per_page'   => -1,
+			'suppress_filters' => true,
+		] );
+		if ( empty( $rows ) ) {
+			return [];
+		}
+
+		$home        = trailingslashit( home_url( '/' ) );
+		$home_path   = trim( (string) wp_parse_url( $home, PHP_URL_PATH ), '/' );
+		$target_base = ! empty( $job['base_url'] ) ? (string) $job['base_url'] : '/';
+		$redirects   = [];
+
+		foreach ( $rows as $r ) {
+			$enabled = get_post_meta( $r->ID, '_seopress_redirections_enabled', true );
+			if ( 'yes' !== $enabled && '1' !== $enabled ) {
+				continue;
+			}
+			$src = trim( (string) $r->post_title );
+			if ( '' === $src ) {
+				continue;
+			}
+			if ( preg_match( '#^https?://#i', $src ) ) {
+				$src = (string) wp_parse_url( $src, PHP_URL_PATH );
+			}
+			$src = '/' . ltrim( $src, '/' );
+			if ( $home_path && 0 === strpos( ltrim( $src, '/' ), $home_path . '/' ) ) {
+				$src = '/' . ltrim( substr( ltrim( $src, '/' ), strlen( $home_path ) ), '/' );
+			}
+
+			$type = (int) get_post_meta( $r->ID, '_seopress_redirections_type', true );
+			if ( ! in_array( $type, [ 301, 302, 307, 410, 451 ], true ) ) {
+				$type = 301;
+			}
+
+			$dest = trim( (string) get_post_meta( $r->ID, '_seopress_redirections_value', true ) );
+			if ( ! in_array( $type, [ 410, 451 ], true ) ) {
+				if ( '' === $dest ) {
+					continue;
+				}
+				$dest = self::rewrite_urls( $dest, $home, $target_base, $home_path );
+			}
+
+			$redirects[] = [
+				'src'  => $src,
+				'dest' => $dest,
+				'code' => $type,
+			];
+		}
+
+		return $redirects;
+	}
+
+	private static function generate_htaccess_file( $build_dir, $with_perf = true, $with_404 = true, $redirects = [] ) {
 		$parts = [];
 		if ( $with_404 ) {
 			$parts[] = "# Arcos Static Sites — 404 Page\nErrorDocument 404 /404.html";
+		}
+		if ( ! empty( $redirects ) ) {
+			$ht_lines = [ '# Arcos Static Sites — SEOPress Redirections', '<IfModule mod_alias.c>' ];
+			$cf_lines = [ '# Arcos Static Sites — SEOPress Redirections' ];
+			foreach ( $redirects as $rd ) {
+				$src  = $rd['src'];
+				$dest = $rd['dest'];
+				$code = (int) $rd['code'];
+				$src_trim = '/' === $src ? '/' : untrailingslashit( $src );
+				$pattern  = '/' === $src_trim ? '^/$' : '^' . preg_quote( $src_trim, '#' ) . '/?$';
+				if ( in_array( $code, [ 410, 451 ], true ) ) {
+					$ht_lines[] = '  RedirectMatch ' . $code . ' ' . $pattern;
+					$cf_lines[] = $src . ' /404.html ' . $code;
+				} else {
+					$ht_lines[] = '  RedirectMatch ' . $code . ' ' . $pattern . ' ' . $dest;
+					$cf_lines[] = $src . ' ' . $dest . ' ' . $code;
+				}
+			}
+			$ht_lines[] = '</IfModule>';
+			$parts[]    = implode( "\n", $ht_lines );
+			file_put_contents( trailingslashit( $build_dir ) . '_redirects', implode( "\n", $cf_lines ) . "\n" );
 		}
 		if ( $with_perf ) {
 			$parts[] = <<<'HT'
@@ -962,8 +1046,9 @@ HT;
 		}
 		if ( is_array( $job ) ) {
 			self::generate_blog_index( $build_dir, $job );
-			if ( ! empty( $job['gen_htaccess'] ) || ! empty( $job['gen_htaccess_404'] ) ) {
-				self::generate_htaccess_file( $build_dir, ! empty( $job['gen_htaccess'] ), ! empty( $job['gen_htaccess_404'] ) );
+			$redirects = ! empty( $job['gen_redirects'] ) ? self::get_seopress_redirects( $job ) : [];
+			if ( ! empty( $job['gen_htaccess'] ) || ! empty( $job['gen_htaccess_404'] ) || ! empty( $redirects ) ) {
+				self::generate_htaccess_file( $build_dir, ! empty( $job['gen_htaccess'] ), ! empty( $job['gen_htaccess_404'] ), $redirects );
 			}
 		}
 
