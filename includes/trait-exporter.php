@@ -658,9 +658,41 @@ trait Arcos_Static_Sites_Exporter {
     });
   }
 
+  function isDateText(txt) {
+    var s = (txt || '').trim();
+    if (!s || s.length > 40) return false;
+    return /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{2,4}\b/i.test(s) ||
+           /\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?\s+\d{2,4}\b/i.test(s) ||
+           /^\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,4}$/.test(s);
+  }
+
+  function findDateEl(el) {
+    var t = el.querySelector('time');
+    if (t) return t;
+    var items = el.querySelectorAll('.brxe-post-meta .item, .post-meta .item');
+    if (items.length === 1) return items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (isDateText(items[i].textContent)) return items[i];
+    }
+    if (items.length) return items[0];
+    var candidates = el.querySelectorAll('.brxe-text-basic, .brxe-text, span, div');
+    for (var j = 0; j < candidates.length; j++) {
+      var c = candidates[j];
+      if (c.children.length || c.closest('.brxe-button, a')) continue;
+      if (isDateText(c.textContent)) return c;
+      if (c.parentElement && c.parentElement.querySelector('i[class*="calendar"]')) return c;
+    }
+    var metaEl = el.querySelector('.brxe-post-meta, .post-meta');
+    if (metaEl && !metaEl.children.length) return metaEl;
+    return null;
+  }
+
   function renderCard(p) {
     var el = templateCard.cloneNode(true);
     el.classList.remove('bricks-lazy-hidden');
+    el.querySelectorAll('.bricks-lazy-hidden').forEach(function(n) {
+      n.classList.remove('bricks-lazy-hidden');
+    });
     var img = el.querySelector('img');
     if (img) {
       if (p.image) {
@@ -687,16 +719,17 @@ trait Arcos_Static_Sites_Exporter {
         titleEl.textContent = p.title || '';
       }
     }
-    var excerptEl = el.querySelector('.brxe-post-excerpt, .brxe-text, .brxe-text-basic');
-    if (excerptEl && !excerptEl.querySelector('a') && !excerptEl.closest('.brxe-post-meta, .brxe-button')) {
-      excerptEl.textContent = p.excerpt || '';
+    var dateEl = findDateEl(el);
+    var textEls = el.querySelectorAll('.brxe-post-excerpt, .brxe-text, .brxe-text-basic');
+    for (var k = 0; k < textEls.length; k++) {
+      var ex = textEls[k];
+      if (ex === dateEl || ex.querySelector('a') || ex.closest('.brxe-post-meta, .post-meta, .brxe-button, a')) continue;
+      if (isDateText(ex.textContent)) continue;
+      ex.textContent = p.excerpt || '';
+      break;
     }
-    var dateEl = el.querySelector('.brxe-post-meta .item, .post-meta .item, time');
     if (dateEl && p.date) {
       dateEl.textContent = p.date;
-    } else if (p.date) {
-      var metaEl = el.querySelector('.brxe-post-meta, .post-meta');
-      if (metaEl && !metaEl.children.length) metaEl.textContent = p.date;
     }
     return el;
   }
