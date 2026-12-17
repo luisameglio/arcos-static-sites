@@ -4,7 +4,7 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.31
+Stable tag: 1.9.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ Arcos Static Sites is designed with WordPress security best practices:
 * **Credential Handling:** Saved FTP passwords and optional GitHub tokens are never echoed back into HTML `value=""` attributes, and GitHub tokens can optionally be defined in `wp-config.php` (`ARCOS_STATIC_SITES_GITHUB_TOKEN`). FTPS (SSL/TLS) is supported and recommended for remote deployments.
 
 == Changelog ==
+
+= 1.9.32 =
+* Fixed `findDateEl()` in `#arcos-static-blog-bridge` matching the excerpt element instead of the date element when a calendar icon was nested deeper in the card body (now runs `isDateText()` across all candidates first and restricts calendar-icon fallback to direct siblings).
 
 = 1.9.31 =
 * Fixed client-side blog pagination/filtering (`renderCard()`) not updating article dates on page 2+ when the date is rendered in a Bricks `.brxe-text-basic` / `.brxe-text` element (with `{post_date}` or next to a calendar icon) or when `.brxe-post-meta` has multiple `.item` spans.

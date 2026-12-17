@@ -680,7 +680,16 @@ trait Arcos_Static_Sites_Exporter {
       var c = candidates[j];
       if (c.children.length || c.closest('.brxe-button, a')) continue;
       if (isDateText(c.textContent)) return c;
-      if (c.parentElement && c.parentElement.querySelector('i[class*="calendar"]')) return c;
+    }
+    for (var m = 0; m < candidates.length; m++) {
+      var d = candidates[m];
+      if (d.children.length || d.closest('.brxe-button, a')) continue;
+      var prev = d.previousElementSibling;
+      var next = d.nextElementSibling;
+      if ((prev && prev.matches && prev.matches('i[class*="calendar"], svg')) ||
+          (next && next.matches && next.matches('i[class*="calendar"], svg'))) {
+        return d;
+      }
     }
     var metaEl = el.querySelector('.brxe-post-meta, .post-meta');
     if (metaEl && !metaEl.children.length) return metaEl;
