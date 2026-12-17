@@ -141,7 +141,11 @@ trait Arcos_Static_Sites_Forms_Bridge {
 						'post_id'   => $post_id,
 						'form_id'   => $form_id,
 						'timestamp' => current_time( 'mysql' ),
-						'fields'    => wp_json_encode( $bf_fields ),
+						'fields'    => wp_json_encode( [
+							'fields'  => $bf_fields,
+							'post_id' => $post_id,
+							'form_id' => $form_id,
+						] ),
 					],
 					[ '%d', '%s', '%s', '%s' ]
 				);

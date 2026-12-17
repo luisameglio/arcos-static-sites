@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arcos Static Sites
  * Description: Generate clean, rate-limit-free static HTML/CSS/JS/media ZIP exports or push directly to a same-server live directory, with incremental delta builds and Bricks + ACF dynamic tag form bridging.
- * Version: 1.9.32
+ * Version: 1.9.33
  * Author: Arcos Multimedia Group
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/luisameglio/arcos-static-sites
@@ -35,7 +35,7 @@ class Arcos_Static_Sites {
 	use Arcos_Static_Sites_Abilities;
 
 
-	const VERSION          = '1.9.32';
+	const VERSION          = '1.9.33';
 	const GITHUB_REPO      = 'luisameglio/arcos-static-sites';
 	const UPDATE_CACHE_KEY = 'arcos_static_sites_gh_update';
 	const NONCE_ACTION     = 'arcos_static_sites_nonce';
@@ -45,6 +45,7 @@ class Arcos_Static_Sites {
 	const LOGS_KEY         = 'arcos_static_sites_logs';
 
 	public static function init() {
+		add_action( 'admin_init', [ __CLASS__, 'maybe_migrate_db' ] );
 		add_action( 'admin_menu', [ __CLASS__, 'add_admin_menu' ] );
 		add_action( 'admin_bar_menu', [ __CLASS__, 'add_admin_bar_menu' ], 100 );
 		add_action( 'template_redirect', [ __CLASS__, 'maybe_lock_frontend' ], 1 );
@@ -141,6 +142,44 @@ class Arcos_Static_Sites {
 		}
 		auth_redirect();
 		exit;
+	}
+
+	/**
+	 * One-time DB migration on plugin update.
+	 * Wraps any bare JSON array rows in Bricksforge submissions into {"fields": [...], "post_id": ..., "form_id": "..."}.
+	 */
+	public static function maybe_migrate_db() {
+		$db_ver = (string) get_option( 'arcos_static_sites_db_version', '' );
+		if ( version_compare( $db_ver, '1.9.33', '>=' ) ) {
+			return;
+		}
+		global $wpdb;
+		$bf_table = defined( 'BRICKSFORGE_SUBMISSIONS_DB_TABLE' ) ? $wpdb->prefix . BRICKSFORGE_SUBMISSIONS_DB_TABLE : $wpdb->prefix . 'bricksforge_submissions';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $bf_table ) ) === $bf_table ) {
+			$rows = $wpdb->get_results( "SELECT id, post_id, form_id, fields FROM `{$bf_table}` WHERE LEFT(TRIM(fields), 1) = '['", ARRAY_A );
+			if ( ! empty( $rows ) ) {
+				foreach ( $rows as $row ) {
+					$decoded = json_decode( (string) $row['fields'], true );
+					if ( is_array( $decoded ) ) {
+						$wrapped = wp_json_encode( [
+							'fields'  => $decoded,
+							'post_id' => (int) ( $row['post_id'] ?? 0 ),
+							'form_id' => (string) ( $row['form_id'] ?? '' ),
+						] );
+						if ( $wrapped ) {
+							$wpdb->update(
+								$bf_table,
+								[ 'fields' => $wrapped ],
+								[ 'id' => (int) $row['id'] ],
+								[ '%s' ],
+								[ '%d' ]
+							);
+						}
+					}
+				}
+			}
+		}
+		update_option( 'arcos_static_sites_db_version', '1.9.33', false );
 	}
 
 }
