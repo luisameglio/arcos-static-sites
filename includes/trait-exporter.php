@@ -713,12 +713,37 @@ trait Arcos_Static_Sites_Exporter {
       img.alt = p.title || '';
       img.classList.remove('bricks-lazy-hidden');
     }
+    var catWrap = el.querySelector('.brxe-post-terms, .post-terms');
+    if (!catWrap) {
+      var catAnchors = el.querySelectorAll('a[href*="/category/"]');
+      for (var ci = 0; ci < catAnchors.length; ci++) {
+        var ca = catAnchors[ci];
+        if (!ca.querySelector('img') && !ca.closest('h1, h2, h3, h4, .brxe-heading, .brxe-button')) {
+          catWrap = ca.parentElement;
+          break;
+        }
+      }
+    }
     el.querySelectorAll('a').forEach(function(a) {
+      if (catWrap && catWrap.contains(a)) return;
       a.href = p.url;
       if (!a.querySelector('img') && a.classList.contains('brxe-text-basic')) {
         a.textContent = p.title;
       }
     });
+    if (catWrap && Array.isArray(p.cat_links)) {
+      var tplCatA = catWrap.querySelector('a');
+      var catClass = tplCatA ? tplCatA.className : '';
+      catWrap.innerHTML = '';
+      p.cat_links.forEach(function(c, idx) {
+        if (idx > 0) catWrap.appendChild(document.createTextNode(', '));
+        var ca = document.createElement('a');
+        if (catClass) ca.className = catClass;
+        ca.href = c.url || '#';
+        ca.textContent = c.name || '';
+        catWrap.appendChild(ca);
+      });
+    }
     var titleEl = el.querySelector('h2, h3, h4, .brxe-heading');
     if (titleEl) {
       var titleLink = titleEl.querySelector('a');
@@ -1026,11 +1051,21 @@ HT;
 			$thumb    = get_the_post_thumbnail_url( $p->ID, 'large' );
 			$thumb    = $thumb ? self::rewrite_urls( (string) $thumb, $home, $target_base, $home_path ) : '';
 			$excerpt  = has_excerpt( $p->ID ) ? get_the_excerpt( $p ) : wp_trim_words( wp_strip_all_tags( $p->post_content ), 24 );
-			$cats     = wp_get_post_categories( $p->ID, [ 'fields' => 'all' ] );
+			$cats      = wp_get_post_categories( $p->ID, [ 'fields' => 'all' ] );
 			$cat_slugs = [];
+			$cat_links = [];
+			$seen_cats = [];
 			foreach ( (array) $cats as $c ) {
 				if ( isset( $c->slug ) ) {
 					$cat_slugs[] = $c->slug;
+					if ( ! isset( $seen_cats[ $c->term_id ] ) ) {
+						$seen_cats[ $c->term_id ] = true;
+						$cat_url = get_category_link( $c->term_id );
+						$cat_links[] = [
+							'name' => html_entity_decode( (string) $c->name, ENT_QUOTES, 'UTF-8' ),
+							'url'  => is_string( $cat_url ) ? self::rewrite_urls( $cat_url, $home, $target_base, $home_path ) : '#',
+						];
+					}
 				}
 			}
 			$lang = '';
@@ -1050,6 +1085,7 @@ HT;
 				'excerpt'    => html_entity_decode( wp_strip_all_tags( $excerpt ), ENT_QUOTES, 'UTF-8' ),
 				'image'      => $thumb,
 				'categories' => array_values( array_unique( $cat_slugs ) ),
+				'cat_links'  => $cat_links,
 				'lang'       => $lang,
 			];
 		}

@@ -4,7 +4,7 @@ Tags: static site, bricks, bricksforge, seo, geo, polylang, wpml
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.9.33
+Stable tag: 1.9.34
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ Arcos Static Sites is designed with WordPress security best practices:
 * **Credential Handling:** Saved FTP passwords and optional GitHub tokens are never echoed back into HTML `value=""` attributes, and GitHub tokens can optionally be defined in `wp-config.php` (`ARCOS_STATIC_SITES_GITHUB_TOKEN`). FTPS (SSL/TLS) is supported and recommended for remote deployments.
 
 == Changelog ==
+
+= 1.9.34 =
+* Fixed client-side blog pagination/filtering (`renderCard()`) repeating the first card's category links on page 2+ (`generate_blog_index()` now includes `cat_links` with category names and rewritten archive URLs, and `renderCard()` rebuilds category links without overwriting their `href` to the post URL).
 
 = 1.9.33 =
 * Fixed Bricksforge Pro Forms submission storage (`trait-forms-bridge.php`) saving `fields` as a bare JSON array instead of the `{"fields": [...], "post_id": ..., "form_id": "..."}` JSON object expected by Bricksforge's Submissions admin UI.
